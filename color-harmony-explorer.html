@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color Harmony Explorer</title>
+<style>
+  :root { --maroon: #8a1538; --ink: #222; --muted: #666; --line: #ddd; --bg: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Lato", "Segoe UI", Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--maroon); }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.95rem; }
+  .grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .wheelbox { justify-self: center; } }
+  .wheelbox { position: relative; width: 320px; height: 320px; }
+  canvas { display: block; border-radius: 50%; cursor: crosshair; touch-action: none; }
+  canvas:focus-visible { outline: 3px solid var(--maroon); outline-offset: 4px; }
+  .label { font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 6px; }
+  .seedrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .seedrow input[type=text] { width: 110px; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: 4px; text-transform: uppercase; }
+  .seedrow input[type=color] { width: 40px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .btns button, .toggle button { font: inherit; font-size: 0.9rem; padding: 7px 11px; border: 1px solid var(--maroon); background: #fff; color: var(--maroon); border-radius: 4px; cursor: pointer; }
+  .btns button[aria-pressed=true], .toggle button[aria-pressed=true] { background: var(--maroon); color: #fff; }
+  .toggle { display: inline-flex; gap: 0; margin-bottom: 14px; }
+  .toggle button { border-radius: 0; }
+  .toggle button:first-child { border-radius: 4px 0 0 4px; }
+  .toggle button:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+  .desc { background: #f7f7f7; border-left: 5px solid var(--maroon); padding: 10px 12px; margin-bottom: 14px; font-size: 0.95rem; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sw { width: 104px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; cursor: pointer; padding: 0; font: inherit; text-align: left; }
+  .sw .chip { height: 72px; }
+  .sw .hex { padding: 6px 8px; font-family: Consolas, Menlo, monospace; font-size: 0.9rem; }
+  .sw .role { padding: 0 8px 6px; font-size: 0.75rem; color: var(--muted); }
+  .sw:focus-visible { outline: 3px solid var(--maroon); outline-offset: 2px; }
+  .preview { display: flex; height: 44px; border-radius: 6px; overflow: hidden; margin-top: 14px; border: 1px solid var(--line); }
+  .preview div { flex: 1; }
+  .tip { font-size: 0.85rem; color: var(--muted); margin-top: 12px; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 4px; font-size: 0.9rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  input[type=range] { accent-color: var(--maroon); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Color Harmony Explorer</h1>
+  <p class="sub">Pick a seed color on the wheel, choose a harmony, and see the palette with its hex codes. Click any swatch to copy its hex.</p>
+
+  <div class="grid">
+    <div>
+      <div class="wheelbox">
+        <canvas id="wheel" width="320" height="320" tabindex="0" role="slider"
+          aria-label="Color wheel. Use left and right arrow keys to change the hue, up and down arrow keys to change the saturation."
+          aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></canvas>
+      </div>
+      <p class="tip">Tip: drag around the wheel to change the hue. Drag toward the center for softer, less saturated colors. Use the slider for lighter or darker colors.</p>
+      <label class="label" for="light">Lightness</label>
+      <input id="light" type="range" min="15" max="85" value="50" style="width:100%">
+    </div>
+
+    <div>
+      <p class="label">Seed color</p>
+      <div class="seedrow">
+        <input id="picker" type="color" value="#d62839" aria-label="Pick a seed color">
+        <input id="hexin" type="text" value="#D62839" maxlength="7" aria-label="Seed hex code">
+      </div>
+
+      <p class="label">Wheel</p>
+      <div class="toggle" role="group" aria-label="Wheel type">
+        <button type="button" id="wRyb" aria-pressed="true">Pigment (RYB)</button>
+        <button type="button" id="wRgb" aria-pressed="false">Light (RGB)</button>
+      </div>
+
+      <p class="label">Harmony</p>
+      <div class="btns" id="harmonies" role="group" aria-label="Color harmony"></div>
+
+      <div class="desc" id="desc" aria-live="polite"></div>
+
+      <p class="label">Palette</p>
+      <div class="swatches" id="swatches"></div>
+      <div class="preview" id="preview" aria-hidden="true"></div>
+      <p class="tip">In Inkscape: open Fill and Stroke (Ctrl+Shift+F), paste the hex code into the <strong>RGBA</strong> box, and press Enter. Save it as a swatch to reuse it.</p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  // ---------- color math ----------
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const mod = (n, m) => ((n % m) + m) % m;
+
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+  }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0; const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s * 100, l * 100];
+  }
+  const toHex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const fromHex = hex => {
+    const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex.trim());
+    if (!m) return null;
+    let s = m[1]; if (s.length === 3) s = s.split('').map(c => c + c).join('');
+    return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
+  };
+
+  // Artist (RYB) wheel: map wheel angle to screen hue, piecewise linear.
+  const RYB = [0, 60, 120, 180, 240, 300, 360];
+  const RGBH = [0, 30, 60, 120, 240, 285, 360];
+  function interp(x, xs, ys) {
+    x = mod(x, 360);
+    for (let i = 0; i < xs.length - 1; i++) {
+      if (x >= xs[i] && x <= xs[i + 1]) return ys[i] + (x - xs[i]) * (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+    }
+    return x;
+  }
+  const wheelToHue = a => state.ryb ? interp(a, RYB, RGBH) : mod(a, 360);
+  const hueToWheel = h => state.ryb ? interp(h, RGBH, RYB) : mod(h, 360);
+
+  // ---------- harmonies ----------
+  const HARMONIES = {
+    complementary: { name: 'Complementary', offsets: [0, 180],
+      text: 'Two colors directly across the wheel. High contrast and energy, so use one as the main color and the other as an accent.' },
+    analogous: { name: 'Analogous', offsets: [-30, 0, 30],
+      text: 'Neighbors on the wheel. Calm and unified, often found in nature. Let one color lead and the others support it.' },
+    split: { name: 'Split-Complementary', offsets: [0, 150, 210],
+      text: 'Your seed plus the two colors on either side of its complement. Strong contrast with less tension than a straight complement.' },
+    triadic: { name: 'Triadic', offsets: [0, 120, 240],
+      text: 'Three colors evenly spaced around the wheel. Vibrant and balanced. Use one as dominant and two as accents.' },
+    tetradic: { name: 'Tetradic (Square)', offsets: [0, 90, 180, 270],
+      text: 'Four colors evenly spaced. Rich and varied, and the hardest to balance. Let one color dominate.' },
+    mono: { name: 'Monochromatic', offsets: [0],
+      text: 'One hue in different lightness and saturation. Clean, cohesive, and cheap to print.' }
+  };
+
+  const state = { angle: 0, sat: 80, light: 50, harmony: 'complementary', ryb: true };
+
+  function palette() {
+    const h = HARMONIES[state.harmony];
+    if (state.harmony === 'mono') {
+      const L = state.light, S = state.sat;
+      const steps = [[S, clamp(L - 30, 8, 92)], [S, clamp(L - 15, 8, 92)], [S, L], [clamp(S - 25, 5, 100), clamp(L + 15, 8, 92)], [clamp(S - 40, 5, 100), clamp(L + 30, 8, 95)]];
+      return steps.map(([s, l], i) => ({ angle: state.angle, hue: wheelToHue(state.angle), s, l, role: i === 2 ? 'Seed' : (l < L ? 'Shade' : 'Tint') }));
+    }
+    return h.offsets.map(off => {
+      const a = mod(state.angle + off, 360);
+      return { angle: a, hue: wheelToHue(a), s: state.sat, l: state.light, role: off === 0 ? 'Seed' : '' };
+    });
+  }
+
+  // ---------- wheel drawing ----------
+  const cv = document.getElementById('wheel'), ctx = cv.getContext('2d');
+  const R = 150, C = 160;
+  let wheelImg = null;
+  function buildWheel() {
+    const img = ctx.createImageData(320, 320);
+    for (let y = 0; y < 320; y++) for (let x = 0; x < 320; x++) {
+      const dx = x - C, dy = y - C, d = Math.hypot(dx, dy);
+      const i = (y * 320 + x) * 4;
+      if (d > R) { img.data[i + 3] = 0; continue; }
+      const a = mod(Math.atan2(dx, -dy) * 180 / Math.PI, 360);
+      const [r, g, b] = hslToRgb(wheelToHue(a), (d / R) * 100, state.light);
+      img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b;
+      img.data[i + 3] = d > R - 1 ? Math.round((R - d) * 255) : 255;
+    }
+    wheelImg = img;
+  }
+  function pos(angle, sat) {
+    const rad = angle * Math.PI / 180, r = (sat / 100) * R;
+    return [C + Math.sin(rad) * r, C - Math.cos(rad) * r];
+  }
+  function drawWheel(pal) {
+    ctx.clearRect(0, 0, 320, 320);
+    ctx.putImageData(wheelImg, 0, 0);
+    const pts = pal.map(p => pos(p.angle, p.s));
+    if (state.harmony !== 'mono' && pts.length > 1) {
+      ctx.beginPath(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2;
+      pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      if (pts.length > 2) ctx.closePath();
+      ctx.stroke();
+    }
+    pal.forEach((p, i) => {
+      const [x, y] = pts[i];
+      ctx.beginPath(); ctx.arc(x, y, p.role === 'Seed' ? 11 : 8, 0, Math.PI * 2);
+      ctx.fillStyle = toHex(hslToRgb(p.hue, p.s, p.l)); ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.lineWidth = 1; ctx.strokeStyle = '#222'; ctx.stroke();
+    });
+  }
+
+  // ---------- UI ----------
+  const $ = id => document.getElementById(id);
+  const hb = $('harmonies');
+  Object.entries(HARMONIES).forEach(([key, h]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = h.name; b.dataset.key = key;
+    b.addEventListener('click', () => { state.harmony = key; render(); });
+    hb.appendChild(b);
+  });
+
+  function render(fromInput) {
+    const pal = palette();
+    drawWheel(pal);
+    [...hb.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.key === state.harmony));
+    $('desc').innerHTML = `<strong>${HARMONIES[state.harmony].name}:</strong> ${HARMONIES[state.harmony].text}`;
+    const sw = $('swatches'); sw.innerHTML = '';
+    const pv = $('preview'); pv.innerHTML = '';
+    pal.forEach(p => {
+      const hex = toHex(hslToRgb(p.hue, p.s, p.l));
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sw'; b.title = 'Copy ' + hex;
+      b.setAttribute('aria-label', `${p.role || 'Color'} ${hex}. Click to copy.`);
+      b.innerHTML = `<div class="chip" style="background:${hex}"></div><div class="hex">${hex}</div><div class="role">${p.role || '&nbsp;'}</div>`;
+      b.addEventListener('click', () => copy(hex));
+      sw.appendChild(b);
+      const d = document.createElement('div'); d.style.background = hex; pv.appendChild(d);
+    });
+    const seedHex = toHex(hslToRgb(wheelToHue(state.angle), state.sat, state.light));
+    if (!fromInput) { $('hexin').value = seedHex; $('picker').value = seedHex.toLowerCase(); }
+    cv.setAttribute('aria-valuenow', Math.round(state.angle));
+    cv.setAttribute('aria-valuetext', `Seed ${seedHex}`);
+  }
+
+  function setFromHex(hex, fromInput) {
+    const rgb = fromHex(hex); if (!rgb) return;
+    const [h, s, l] = rgbToHsl(...rgb);
+    state.angle = hueToWheel(h); state.sat = clamp(s, 0, 100); state.light = clamp(Math.round(l), 15, 85);
+    $('light').value = state.light; buildWheel(); render(fromInput);
+  }
+
+  function pick(ev) {
+    const r = cv.getBoundingClientRect();
+    const x = (ev.clientX - r.left) * (320 / r.width) - C, y = (ev.clientY - r.top) * (320 / r.height) - C;
+    state.angle = mod(Math.atan2(x, -y) * 180 / Math.PI, 360);
+    state.sat = clamp(Math.hypot(x, y) / R * 100, 5, 100);
+    render();
+  }
+  let dragging = false;
+  cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); pick(e); });
+  cv.addEventListener('pointermove', e => { if (dragging) pick(e); });
+  cv.addEventListener('pointerup', () => dragging = false);
+  cv.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 15 : 3;
+    if (e.key === 'ArrowRight') state.angle = mod(state.angle + step, 360);
+    else if (e.key === 'ArrowLeft') state.angle = mod(state.angle - step, 360);
+    else if (e.key === 'ArrowUp') state.sat = clamp(state.sat + 5, 5, 100);
+    else if (e.key === 'ArrowDown') state.sat = clamp(state.sat - 5, 5, 100);
+    else return;
+    e.preventDefault(); render();
+  });
+
+  $('light').addEventListener('input', e => { state.light = +e.target.value; buildWheel(); render(); });
+  $('picker').addEventListener('input', e => setFromHex(e.target.value));
+  $('hexin').addEventListener('change', e => setFromHex(e.target.value, true));
+  $('hexin').addEventListener('keydown', e => { if (e.key === 'Enter') setFromHex(e.target.value, true); });
+
+  function setWheel(ryb) {
+    const seedHex = $('hexin').value;
+    state.ryb = ryb;
+    $('wRyb').setAttribute('aria-pressed', ryb); $('wRgb').setAttribute('aria-pressed', !ryb);
+    setFromHex(seedHex);
+  }
+  $('wRyb').addEventListener('click', () => setWheel(true));
+  $('wRgb').addEventListener('click', () => setWheel(false));
+
+  let tt;
+  function copy(hex) {
+    const done = () => { const t = $('toast'); t.textContent = `Copied ${hex}`; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(hex).then(done, () => fallback(hex, done));
+    else fallback(hex, done);
+  }
+  function fallback(hex, done) {
+    const ta = document.createElement('textarea'); ta.value = hex; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove(); done();
+  }
+
+  setFromHex('#D62839');
+})();
+</script>
+</body>
+</html>

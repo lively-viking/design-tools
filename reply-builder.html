@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reply Builder · A Primer on Replying Substantively</title>
+<style>
+  :root { --maroon: #8a1538; --ink: #222; --muted: #666; --line: #ddd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Lato", "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--maroon); }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.95rem; }
+  .step { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .step h2 { font-size: 1.05rem; margin: 0 0 8px; color: var(--maroon); }
+  .label { font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 8px 0 4px; display: block; }
+  select, input[type=text], textarea { width: 100%; padding: 7px 9px; font: inherit; border: 1px solid var(--line); border-radius: 4px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+  .def { font-size: 0.85rem; color: var(--muted); margin: 4px 0 0; min-height: 1.2em; }
+  button { font: inherit; font-size: 0.9rem; padding: 8px 12px; border: 1px solid var(--maroon); background: #fff; color: var(--maroon); border-radius: 4px; cursor: pointer; }
+  button.solid { background: var(--maroon); color: #fff; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--maroon); outline-offset: 2px; }
+  .out { background: #f7f7f7; border-left: 5px solid var(--maroon); padding: 12px 14px; }
+  .out textarea { background: #fff; min-height: 150px; line-height: 1.45; }
+  .meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 4px; font-size: 0.9rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Reply Builder <span style="font-weight:400;color:#666;font-size:0.8em">· A primer on replying substantively</span></h1>
+  <p class="sub">Build a substantive reply in three quick steps using design vocabulary from this course, then make it your own before you post. <strong>Use it a few times until it clicks, then write your own.</strong></p>
+
+  <div class="step">
+    <h2>1. What works</h2>
+    <div class="two">
+      <div><label class="label" for="t1">Design term</label><select id="t1"></select><p class="def" id="d1"></p></div>
+      <div><label class="label" for="w1">Where in their work?</label><input type="text" id="w1" placeholder="e.g., the large orange headline"></div>
+    </div>
+    <label class="label" for="f1">Sentence starter</label><select id="f1"></select>
+    <label class="label" for="e1">What does it do for the viewer?</label><input type="text" id="e1" placeholder="e.g., pulls my eye there first">
+  </div>
+
+  <div class="step">
+    <h2>2. One specific suggestion</h2>
+    <div class="two">
+      <div><label class="label" for="t2">Design term</label><select id="t2"></select><p class="def" id="d2"></p></div>
+      <div><label class="label" for="w2">Where in their work?</label><input type="text" id="w2" placeholder="e.g., the small text at the bottom"></div>
+    </div>
+    <label class="label" for="f2">Sentence starter</label><select id="f2"></select>
+    <label class="label" for="e2">Why would it help?</label><input type="text" id="e2" placeholder="e.g., it would be easier to read from a distance">
+  </div>
+
+  <div class="step">
+    <h2>3. Optional: ask a question</h2>
+    <label class="label" for="q">Question</label><select id="q"></select>
+  </div>
+
+  <div class="out">
+    <label class="label" for="reply">Your reply (edit freely)</label>
+    <textarea id="reply"></textarea>
+    <div class="meta"><span id="count">0 words</span><span><button type="button" id="rebuild">Rebuild from choices</button> <button type="button" class="solid" id="copy">Copy reply</button></span></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const V = {
+    'Elements of Art & Design': { 'line': 'a path that guides the eye or suggests movement', 'shape': 'a flat, enclosed 2D area', 'form': 'something that looks three-dimensional', 'color': 'hue, used to set mood or emphasis', 'value': 'how light or dark something is', 'texture': 'how a surface feels or looks like it would feel', 'space / negative space': 'the empty area around and between things' },
+    'Principles of Design': { 'balance': 'how visual weight is spread out', 'emphasis': 'the focal point that grabs attention', 'movement': 'the path the eye travels through the piece', 'pattern': 'repeated elements', 'rhythm': 'a visual tempo created by repetition and variation', 'unity': 'how well everything feels like it belongs together', 'proportion / scale': 'size relationships between elements', 'variety': 'differences that add interest', 'contrast': 'strong differences that make things stand out', 'proximity': 'grouping things by placing them close together', 'hierarchy': 'what we see first, second, and third', 'alignment': 'lining things up along shared edges or centers' },
+    'Gestalt': { 'similarity': 'things that look alike seem related', 'closure': 'our brain fills in missing parts', 'figure / ground': 'separating the main shape from the background', 'continuity': 'the eye follows smooth lines and curves', 'common region': 'things inside a shared boundary seem grouped' },
+    'Typography': { 'typeface choice': 'the font family and the mood it sets', 'type contrast': 'differences in size, weight, or style between type', 'letterform': 'the shape of an individual letter', 'kerning / spacing': 'the space between letters and lines', 'readability': 'how easily the text can be read' },
+    'Color': { 'color harmony': 'a planned set of colors that work together (complementary, analogous, triadic…)', 'saturation': 'how vivid or gray a color is', 'color temperature': 'warm or cool colors', 'color psychology': 'the feelings and meanings colors suggest' },
+    'Logos & Branding': { 'simplicity': 'clean enough to recognize quickly', 'scalability': 'still works very small and very large', 'memorability': 'easy to remember after one look', 'golden ratio': 'proportions of about 1 : 1.618 that feel balanced' }
+  };
+  const F1 = ['Your use of {t} in {w} really {e}.', 'I like how {t} in {w} {e}.', 'The {t} in {w} works well because it {e}.', '{W} is a strong example of {t}; it {e}.'];
+  const F2 = ['Consider adjusting the {t} in {w} so {e}.', 'You might push the {t} in {w} a little further; {e}.', 'What if you experimented with {t} in {w}? I think {e}.', 'One idea: rework the {t} in {w}, since {e}.'];
+  const Q = ['(no question)', 'What inspired this direction?', 'Which tool gave you the most trouble, and how did you solve it?', 'How did your inspiration piece shape this design?', 'Did you try any other versions before landing on this one?', 'If you had one more hour, what would you change?'];
+
+  const fillTerms = sel => { sel.innerHTML = Object.entries(V).map(([g, terms]) => `<optgroup label="${g}">${Object.keys(terms).map(t => `<option value="${t}">${t}</option>`).join('')}</optgroup>`).join(''); };
+  const def = t => { for (const g of Object.values(V)) if (g[t]) return g[t]; return ''; };
+  fillTerms($('t1')); fillTerms($('t2'));
+  $('t1').value = 'hierarchy'; $('t2').value = 'contrast';
+  $('f1').innerHTML = F1.map((f, i) => `<option value="${i}">${f.replace(/\{t\}/g,'[term]').replace(/\{w\}/gi,'[where]').replace(/\{e\}/g,'[effect]')}</option>`).join('');
+  $('f2').innerHTML = F2.map((f, i) => `<option value="${i}">${f.replace(/\{t\}/g,'[term]').replace(/\{w\}/gi,'[where]').replace(/\{e\}/g,'[why]')}</option>`).join('');
+  $('q').innerHTML = Q.map((q, i) => `<option value="${i}">${q}</option>`).join('');
+
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+  const fill = (tpl, t, w, e) => tpl.replace(/\{W\}/g, cap(w || '[where]')).replace(/\{t\}/g, t).replace(/\{w\}/g, w || '[where]').replace(/\{e\}/g, e || '[effect]');
+  function build() {
+    const s1 = fill(F1[$('f1').value], $('t1').value, $('w1').value.trim(), $('e1').value.trim());
+    const s2 = fill(F2[$('f2').value], $('t2').value, $('w2').value.trim(), $('e2').value.trim());
+    const q = +$('q').value ? ' ' + Q[$('q').value] : '';
+    $('reply').value = `${s1} ${s2}${q}`;
+    count();
+  }
+  function count() { const n = ($('reply').value.trim().match(/\S+/g) || []).length; $('count').textContent = `${n} words`; }
+  ['t1','t2'].forEach((id, i) => { const upd = () => { $('d' + (i + 1)).textContent = def($(id).value); }; $(id).addEventListener('change', () => { upd(); build(); }); upd(); });
+  ['w1','e1','w2','e2'].forEach(id => $(id).addEventListener('input', build));
+  ['f1','f2','q'].forEach(id => $(id).addEventListener('change', build));
+  $('reply').addEventListener('input', count);
+  $('rebuild').addEventListener('click', build);
+  $('copy').addEventListener('click', () => { const v = $('reply').value; const done = () => toast('Copied! Paste it into your reply in Canvas.'); if (navigator.clipboard) navigator.clipboard.writeText(v).then(done, () => { $('reply').select(); document.execCommand('copy'); done(); }); else { $('reply').select(); document.execCommand('copy'); done(); } });
+  let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800); }
+  build();
+})();
+</script>
+</body>
+</html>

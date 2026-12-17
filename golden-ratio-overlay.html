@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golden Ratio Overlay</title>
+<style>
+  :root { --maroon: #8a1538; --ink: #222; --muted: #666; --line: #ddd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Lato", "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--maroon); }
+  h2 { font-size: 1.1rem; margin: 22px 0 6px; color: var(--maroon); }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.95rem; }
+  .grid { display: grid; grid-template-columns: 1fr 260px; gap: 18px; align-items: start; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .stage { border: 1px solid var(--line); border-radius: 8px; background: #f3f3f3; display: flex; justify-content: center; }
+  canvas { max-width: 100%; height: auto; display: block; cursor: move; touch-action: none; }
+  .label { font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 12px 0 5px; display: block; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button, .file { font: inherit; font-size: 0.88rem; padding: 7px 10px; border: 1px solid var(--maroon); background: #fff; color: var(--maroon); border-radius: 4px; cursor: pointer; }
+  button[aria-pressed=true], button.solid, .file { background: var(--maroon); color: #fff; }
+  .file input { display: none; }
+  button:focus-visible, input:focus-visible, .file:focus-within { outline: 3px solid var(--maroon); outline-offset: 2px; }
+  input[type=range] { width: 100%; accent-color: var(--maroon); }
+  input[type=color] { width: 40px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 4px; }
+  .tip { font-size: 0.85rem; color: var(--muted); }
+  .circles { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .circles svg { width: 100%; height: auto; display: block; background: #fafafa; border-radius: 6px; }
+  .circles input[type=number] { width: 90px; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Golden Ratio Overlay</h1>
+  <p class="sub">Upload your design and lay a golden spiral or grid over it. Your image stays on your computer; nothing is uploaded anywhere.</p>
+
+  <div class="grid">
+    <div class="stage"><canvas id="cv" width="800" height="560" aria-label="Your design with the overlay"></canvas></div>
+    <div>
+      <label class="file"><input type="file" id="file" accept="image/*">Upload your design</label>
+      <p class="tip">Drag on the image to move the overlay.</p>
+
+      <span class="label">Overlay</span>
+      <div class="row" id="types">
+        <button type="button" data-o="spiral" aria-pressed="true">Golden spiral</button>
+        <button type="button" data-o="phi" aria-pressed="false">Phi grid</button>
+        <button type="button" data-o="thirds" aria-pressed="false">Rule of thirds</button>
+      </div>
+
+      <span class="label">Spiral direction</span>
+      <div class="row">
+        <button type="button" id="flipH">↔ Flip</button>
+        <button type="button" id="flipV">↕ Flip</button>
+        <button type="button" id="rot">⟳ Rotate</button>
+      </div>
+
+      <label class="label" for="size">Overlay size</label>
+      <input type="range" id="size" min="20" max="100" value="100">
+      <label class="label" for="op">Line opacity</label>
+      <input type="range" id="op" min="20" max="100" value="90">
+      <label class="label" for="lw">Line weight</label>
+      <input type="range" id="lw" min="1" max="8" value="3">
+      <span class="label">Line color</span>
+      <input type="color" id="col" value="#8a1538" aria-label="Overlay line color">
+      <p><button type="button" class="solid" id="save">Download image with overlay</button></p>
+    </div>
+  </div>
+
+  <h2>Golden Circles for Logo Building</h2>
+  <div class="circles">
+    <p class="tip">Each circle is the one before divided by 1.618. Download the SVG and import it into Inkscape (Ctrl+I) to build your logo on top of it.</p>
+    <div class="row" style="align-items:center">
+      <label for="base"><strong>Largest circle diameter (px):</strong></label>
+      <input type="number" id="base" min="50" max="2000" value="400">
+      <label for="count"><strong>Circles:</strong></label>
+      <input type="number" id="count" min="3" max="9" value="6">
+      <button type="button" class="solid" id="dl">Download SVG</button>
+    </div>
+    <div id="circPrev" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  let img = null;
+  const st = { type: 'spiral', fh: false, fv: false, rot: 0, size: 1, op: 0.9, lw: 3, col: '#8a1538', ox: 0, oy: 0 };
+
+  // Sample design so the tool is useful before an upload
+  function sample() {
+    const c = document.createElement('canvas'); c.width = 800; c.height = 560; const g = c.getContext('2d');
+    g.fillStyle = '#f6efe4'; g.fillRect(0, 0, 800, 560);
+    g.fillStyle = '#e0a526'; g.beginPath(); g.arc(495, 215, 120, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2f4e6f'; g.fillRect(0, 420, 800, 140);
+    g.fillStyle = '#8a1538'; g.font = 'bold 54px Georgia, serif'; g.fillText('SAMPLE', 60, 120);
+    g.fillStyle = '#555'; g.font = '22px Arial'; g.fillText('Upload your own design to test it', 60, 160);
+    const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = c.toDataURL();
+  }
+
+  function fit() {
+    const maxW = 800, maxH = 560, s = Math.min(maxW / img.width, maxH / img.height, 1.5);
+    cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+  }
+
+  function spiral(g, W, H) {
+    let x = 0, y = 0, w = W, h = H;
+    g.strokeRect(0, 0, W, H);
+    for (let i = 0; i < 10; i++) {
+      const d = i % 4; let s;
+      g.globalAlpha = st.op * 0.45; g.beginPath();
+      if (d === 0) { s = h; g.rect(x, y, s, s); } else if (d === 1) { s = w; g.rect(x, y, s, s); } else if (d === 2) { s = h; g.rect(x + w - s, y, s, s); } else { s = w; g.rect(x, y + h - s, s, s); }
+      g.stroke(); g.globalAlpha = st.op; g.beginPath();
+      if (d === 0) { g.arc(x + s, y + s, s, Math.PI, 1.5 * Math.PI); x += s; w -= s; }
+      else if (d === 1) { g.arc(x, y + s, s, 1.5 * Math.PI, 2 * Math.PI); y += s; h -= s; }
+      else if (d === 2) { g.arc(x + w - s, y, s, 0, 0.5 * Math.PI); w -= s; }
+      else { g.arc(x + s, y + h - s, s, 0.5 * Math.PI, Math.PI); h -= s; }
+      g.stroke();
+      if (w < 1 || h < 1) break;
+    }
+  }
+
+  function draw() {
+    if (!img) return;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    ctx.save(); ctx.strokeStyle = st.col; ctx.lineWidth = st.lw; ctx.globalAlpha = st.op;
+    const W = cv.width, H = cv.height;
+    if (st.type === 'spiral') {
+      const portrait = st.rot % 2 === 1;
+      // largest golden rectangle that fits, scaled by size
+      let rw, rh; const ar = portrait ? 1 / PHI : PHI;
+      if (W / H > ar) { rh = H; rw = H * ar; } else { rw = W; rh = W / ar; }
+      rw *= st.size; rh *= st.size;
+      const cx = W / 2 + st.ox, cy = H / 2 + st.oy;
+      ctx.translate(cx, cy);
+      ctx.scale(st.fh ? -1 : 1, st.fv ? -1 : 1);
+      ctx.rotate(st.rot * Math.PI / 2);
+      const lw = portrait ? rh : rw, lh = portrait ? rw : rh;
+      ctx.translate(-lw / 2, -lh / 2);
+      spiral(ctx, lw, lh);
+    } else {
+      const f = st.type === 'phi' ? [1 / (1 + PHI), PHI / (1 + PHI)] : [1 / 3, 2 / 3];
+      ctx.beginPath(); f.forEach(t => { ctx.moveTo(W * t, 0); ctx.lineTo(W * t, H); ctx.moveTo(0, H * t); ctx.lineTo(W, H * t); }); ctx.stroke();
+      ctx.fillStyle = st.col; f.forEach(a => f.forEach(b => { ctx.beginPath(); ctx.arc(W * a, H * b, st.lw * 2.5, 0, Math.PI * 2); ctx.fill(); }));
+    }
+    ctx.restore();
+  }
+
+  $('file').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { img = im; st.ox = st.oy = 0; fit(); draw(); }; im.src = r.result; }; r.readAsDataURL(f); });
+  $('types').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { st.type = b.dataset.o; $('types').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); }));
+  $('flipH').onclick = () => { st.fh = !st.fh; draw(); };
+  $('flipV').onclick = () => { st.fv = !st.fv; draw(); };
+  $('rot').onclick = () => { st.rot = (st.rot + 1) % 4; draw(); };
+  $('size').oninput = e => { st.size = e.target.value / 100; draw(); };
+  $('op').oninput = e => { st.op = e.target.value / 100; draw(); };
+  $('lw').oninput = e => { st.lw = +e.target.value; draw(); };
+  $('col').oninput = e => { st.col = e.target.value; draw(); };
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ox: st.ox, oy: st.oy }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const k = cv.width / cv.getBoundingClientRect().width; st.ox = drag.ox + (e.clientX - drag.x) * k; st.oy = drag.oy + (e.clientY - drag.y) * k; draw(); });
+  cv.addEventListener('pointerup', () => drag = null);
+  $('save').onclick = () => { const a = document.createElement('a'); a.download = 'golden-ratio-check.png'; a.href = cv.toDataURL('image/png'); a.click(); };
+
+  // Golden circles
+  function circlesSVG() {
+    const base = Math.max(50, Math.min(2000, +$('base').value || 400)), n = Math.max(3, Math.min(9, +$('count').value || 6));
+    const ds = Array.from({ length: n }, (_, i) => base / Math.pow(PHI, i));
+    const pad = 10, W = ds.reduce((a, d) => a + d + pad, pad), H = base + pad * 2;
+    let x = pad, body = '';
+    ds.forEach(d => { body += `<circle cx="${(x + d / 2).toFixed(2)}" cy="${(H - pad - d / 2).toFixed(2)}" r="${(d / 2).toFixed(2)}" fill="none" stroke="#8a1538" stroke-width="2"/>`; x += d + pad; });
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}">${body}</svg>`;
+  }
+  function circPrev() { $('circPrev').innerHTML = circlesSVG(); }
+  $('base').oninput = circPrev; $('count').oninput = circPrev;
+  $('dl').onclick = () => { const b = new Blob([circlesSVG()], { type: 'image/svg+xml' }); const a = document.createElement('a'); a.download = 'golden-circles.svg'; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+
+  sample(); circPrev();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrast Ratio Checker</title>
+<style>
+  :root { --maroon: #8a1538; --ink: #222; --muted: #666; --line: #ddd; --pass: #1e7b34; --fail: #b3261e; --warn: #a15c00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Lato", "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--maroon); }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.95rem; }
+  .label { font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 150px; gap: 20px; align-items: start; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .pickers { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  .pick { display: flex; flex-direction: column; }
+  .pick .row { display: flex; gap: 6px; }
+  .pick input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+  .pick input[type=text] { width: 110px; padding: 7px 8px; font: inherit; border: 1px solid var(--line); border-radius: 4px; text-transform: uppercase; }
+  button { font: inherit; font-size: 0.9rem; padding: 8px 12px; border: 1px solid var(--maroon); background: #fff; color: var(--maroon); border-radius: 4px; cursor: pointer; }
+  button.solid { background: var(--maroon); color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--maroon); outline-offset: 2px; }
+  .sample { border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; }
+  .sample .big { font-size: 28px; font-weight: 700; margin: 0 0 6px; line-height: 1.2; }
+  .sample .body { font-size: 16px; margin: 0 0 12px; line-height: 1.45; }
+  .sample .ui { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  .sample .ui span.btnlike { border: 2px solid currentColor; border-radius: 4px; padding: 4px 10px; font-weight: 700; }
+  .sample svg { width: 28px; height: 28px; }
+  .score { font-size: 2.4rem; font-weight: 800; margin: 0; }
+  .verdict { font-weight: 700; margin: 2px 0 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; margin-bottom: 10px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  .badge { display: inline-block; min-width: 54px; text-align: center; padding: 2px 8px; border-radius: 12px; font-weight: 700; font-size: 0.8rem; color: #fff; }
+  .badge.pass { background: var(--pass); } .badge.fail { background: var(--fail); }
+  /* thermometer */
+  .thermo { display: flex; gap: 10px; align-items: stretch; height: 330px; }
+  .tube { position: relative; width: 34px; border: 2px solid #999; border-radius: 17px; background: #f2f2f2; overflow: hidden; }
+  .fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 0 0 15px 15px; transition: height .25s, background .25s; }
+  .ticks { position: relative; flex: 1; font-size: 0.78rem; color: var(--muted); }
+  .tick { position: absolute; left: 0; transform: translateY(50%); white-space: nowrap; }
+  .tick::before { content: ""; display: inline-block; width: 10px; height: 2px; background: #999; vertical-align: middle; margin-right: 4px; }
+  .tick.goal { color: var(--ink); font-weight: 700; }
+  .tick.goal::before { background: var(--ink); width: 14px; }
+  .tip { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 4px; font-size: 0.9rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Contrast Ratio Checker</h1>
+  <p class="sub">Pick a text color and a background color. The thermometer climbs as contrast improves. Aim for the 4.5 line or higher for regular text.</p>
+
+  <div class="pickers">
+    <div class="pick"><span class="label">Text color</span>
+      <div class="row"><input type="color" id="fgPick" value="#d4823a" aria-label="Pick text color"><input type="text" id="fgHex" value="#D4823A" maxlength="7" aria-label="Text color hex code"></div></div>
+    <div class="pick"><span class="label">Background</span>
+      <div class="row"><input type="color" id="bgPick" value="#f6e7c1" aria-label="Pick background color"><input type="text" id="bgHex" value="#F6E7C1" maxlength="7" aria-label="Background hex code"></div></div>
+    <button type="button" id="swap">⇄ Swap</button>
+    <button type="button" class="solid" id="fix">Fix it for me</button>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="sample" id="sample">
+        <p class="big">Design Fundamentals</p>
+        <p class="body">This is regular body text. Can you read it comfortably? Squint a little. If it starts to disappear, your contrast is too low.</p>
+        <div class="ui"><span class="btnlike">Button</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7z"/></svg>
+          <span>Icons and outlines</span></div>
+      </div>
+
+      <p class="label">Contrast ratio</p>
+      <p class="score" id="score" aria-live="polite">—</p>
+      <p class="verdict" id="verdict"></p>
+
+      <table aria-label="Pass or fail results">
+        <thead><tr><th>Used for</th><th>Needs</th><th>Result</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+      <p class="tip">Large text means about 24px or bigger, or about 19px or bigger if it's bold. The numbers come from WCAG, the web's accessibility guidelines. Higher is easier to read for everyone, including people with low vision.</p>
+    </div>
+
+    <div>
+      <p class="label">Contrast meter</p>
+      <div class="thermo" aria-hidden="true">
+        <div class="tube"><div class="fill" id="fill"></div></div>
+        <div class="ticks" id="ticks"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fromHex = h => { const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec((h||'').trim()); if (!m) return null; let s = m[1]; if (s.length === 3) s = s.split('').map(c => c + c).join(''); return [0,2,4].map(i => parseInt(s.slice(i, i+2), 16)); };
+  const toHex = rgb => '#' + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2,'0')).join('').toUpperCase();
+  const lum = rgb => { const c = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]; };
+  const ratio = (a, b) => { const L1 = lum(a), L2 = lum(b); return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05); };
+
+  const CHECKS = [
+    ['Regular text (AA)', 4.5], ['Large text (AA)', 3], ['Icons, buttons, outlines', 3],
+    ['Regular text (AAA, best)', 7], ['Large text (AAA, best)', 4.5]
+  ];
+  // meter uses a log scale so the low end (where it matters) gets room
+  const pct = r => Math.log(r) / Math.log(21) * 100;
+  const TICKS = [[1,'1 : 1'],[3,'3 : 1 large text'],[4.5,'4.5 : 1 goal'],[7,'7 : 1 best'],[21,'21 : 1 max']];
+  $('ticks').innerHTML = TICKS.map(([r, t]) => `<div class="tick${r===4.5?' goal':''}" style="bottom:${pct(r)}%">${t}</div>`).join('');
+
+  let fg = [212,130,58], bg = [246,231,193];
+  function render(skipInputs) {
+    const r = ratio(fg, bg), fh = toHex(fg), bh = toHex(bg);
+    const s = $('sample'); s.style.color = fh; s.style.background = bh;
+    $('score').textContent = r.toFixed(2) + ' : 1';
+    const color = r >= 7 ? 'var(--pass)' : r >= 4.5 ? '#3c9a4b' : r >= 3 ? 'var(--warn)' : 'var(--fail)';
+    $('score').style.color = color;
+    $('verdict').textContent = r >= 7 ? 'Excellent: easy to read at any size.'
+      : r >= 4.5 ? 'Success: passes for regular text.'
+      : r >= 3 ? `Almost: OK for large text only. You need ${(4.5 - r).toFixed(2)} more for regular text.`
+      : `Fail: too low for text. You need ${(4.5 - r).toFixed(2)} more to reach 4.5.`;
+    const f = $('fill'); f.style.height = Math.max(4, pct(r)) + '%'; f.style.background = color;
+    $('results').innerHTML = CHECKS.map(([n, need]) => `<tr><td>${n}</td><td>${need} : 1</td><td><span class="badge ${r >= need ? 'pass' : 'fail'}">${r >= need ? 'Pass' : 'Fail'}</span></td></tr>`).join('');
+    if (!skipInputs) { $('fgHex').value = fh; $('bgHex').value = bh; }
+    $('fgPick').value = fh.toLowerCase(); $('bgPick').value = bh.toLowerCase();
+  }
+
+  $('fgPick').addEventListener('input', e => { fg = fromHex(e.target.value); render(); });
+  $('bgPick').addEventListener('input', e => { bg = fromHex(e.target.value); render(); });
+  const hexIn = (id, set) => { const el = $(id); const go = () => { const v = fromHex(el.value); if (v) { set(v); render(true); } }; el.addEventListener('change', go); el.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); };
+  hexIn('fgHex', v => fg = v); hexIn('bgHex', v => bg = v);
+  $('swap').addEventListener('click', () => { [fg, bg] = [bg, fg]; render(); });
+
+  // Fix: nudge the text color lighter or darker (keeping its hue) until it reaches 4.5
+  $('fix').addEventListener('click', () => {
+    if (ratio(fg, bg) >= 4.5) { toast('Already passing!'); return; }
+    const darker = lum(bg) > 0.18;
+    let best = null;
+    for (let t = 0; t <= 1.0001; t += 0.01) {
+      const target = darker ? [0,0,0] : [255,255,255];
+      const c = fg.map((v, i) => v + (target[i] - v) * t);
+      if (ratio(c, bg) >= 4.5) { best = c.map(Math.round); break; }
+    }
+    if (best) { fg = best; render(); toast('Text color adjusted to pass 4.5 : 1'); }
+  });
+
+  let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1600); }
+  render();
+})();
+</script>
+</body>
+</html>
