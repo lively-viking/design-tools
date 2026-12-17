@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CritterSplice</title>
+<style>
+  :root { --maroon: #8a1538; --ink: #222; --muted: #666; --line: #ddd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Lato", "Segoe UI", Arial, sans-serif; color: var(--ink); background: transparent; }
+  .card { max-width: 720px; margin: 0 auto; background: #f7f7f7; border-left: 5px solid var(--maroon); border-radius: 6px; padding: 16px 18px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  h1 { font-size: 1.1rem; margin: 0; color: var(--maroon); }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+  .result { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; min-height: 64px; }
+  .chip { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px 16px; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--maroon); }
+  .plus { font-size: 1.5rem; font-weight: 700; color: var(--muted); }
+  .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: 0.95rem; padding: 8px 16px; border: 1px solid var(--maroon); background: #fff; color: var(--maroon); border-radius: 4px; cursor: pointer; }
+  button.solid { background: var(--maroon); color: #fff; }
+  button:focus-visible { outline: 3px solid var(--maroon); outline-offset: 2px; }
+  .chip.flash { animation: pop .25s ease-out; }
+  @keyframes pop { from { transform: scale(.92); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+  @media (max-width: 520px) { .chip { font-size: 1.2rem; padding: 8px 12px; } }
+  @media (prefers-reduced-motion: reduce) { .chip.flash { animation: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <h1>🧬 CritterSplice</h1>
+    <p class="sub">Two random creatures. Splice them into one mark.</p>
+  </div>
+  <div class="result" aria-live="polite">
+    <span class="chip" id="a">Lion</span><span class="plus" aria-hidden="true">+</span><span class="chip" id="b">Butterfly</span>
+  </div>
+  <div class="actions">
+    <button type="button" class="solid" id="go">🎲 Splice again</button>
+    <button type="button" id="copy">Copy</button>
+  </div>
+</div>
+<script>
+(() => {
+  const animals = ["Aardvark","Alligator","Ant","Armadillo","Badger","Bat","Bear","Beaver","Bee","Beetle","Butterfly","Capybara","Caterpillar","Cheetah","Chimpanzee","Chameleon","Cobra","Condor","Cow","Crab","Cricket","Crocodile","Crow","Deer","Dolphin","Dragonfly","Duck","Eagle","Elephant","Falcon","Ferret","Firefly","Fish","Flamingo","Fox","Frog","Gecko","Giraffe","Goat","Goose","Gopher","Gorilla","Grasshopper","Hawk","Hawk Moth","Hornet","Horse","Hummingbird","Iguana","Jellyfish","Kangaroo","Koala","Ladybug","Leopard","Lion","Lobster","Manta Ray","Mole","Moose","Mosquito","Moth","Muskrat","Octopus","Otter","Owl","Panda","Pangolin","Parrot","Peacock","Pelican","Penguin","Pig","Platypus","Praying Mantis","Rabbit","Rattlesnake","Raven","Roadrunner","Salamander","Sea Turtle","Seagull","Seal","Seahorse","Sheep","Shark","Skunk","Slug","Snail","Snake","Spider","Scorpion","Squid","Squirrel","Starfish","Sugar Glider","Swan","Termite","Tiger","Toad","Turkey","Turtle","Walrus","Wasp","Whale","Wolf","Wombat","Worm","Zebra"];
+  const $ = id => document.getElementById(id);
+  const pick = () => animals[Math.floor(Math.random() * animals.length)];
+  function splice() {
+    const a = pick(); let b; do { b = pick(); } while (b === a);
+    [['a', a], ['b', b]].forEach(([id, w]) => { const el = $(id); el.textContent = w; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); });
+  }
+  $('go').addEventListener('click', splice);
+  $('copy').addEventListener('click', () => {
+    const t = $('a').textContent + ' + ' + $('b').textContent;
+    const btn = $('copy'); const done = () => { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done();
+  });
+  splice();
+})();
+</script>
+</body>
+</html>
