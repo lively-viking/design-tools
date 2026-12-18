@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Lifetime Value Calculator</title>
+<style>
+  :root { --maroon:#8a1538; --ink:#222; --muted:#666; --line:#ddd; --soft:#f7f2f3; --good:#1e7b34; --bad:#b3261e; --warn:#a15c00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Lato","Segoe UI",Arial,sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:900px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; color:var(--maroon); }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:.95rem; }
+  .label { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 6px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:700px){ .grid { grid-template-columns:1fr; } }
+  .in { display:grid; grid-template-columns:1fr 110px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .in label { font-size:.92rem; } .in small { display:block; color:var(--muted); font-size:.78rem; }
+  .in input { width:100%; padding:6px 8px; font:inherit; border:1px solid var(--line); border-radius:4px; text-align:right; }
+  .slider { margin:12px 0; } .slider input { width:100%; accent-color:var(--maroon); }
+  input:focus-visible { outline:3px solid var(--maroon); outline-offset:2px; }
+  .big { font-size:2.2rem; font-weight:800; color:var(--maroon); margin:0; font-variant-numeric:tabular-nums; }
+  .kpis { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0; }
+  .kpi { background:var(--soft); border-radius:8px; padding:10px 12px; }
+  .kpi b { display:block; font-size:1.2rem; font-variant-numeric:tabular-nums; }
+  .kpi span { font-size:.8rem; color:var(--muted); }
+  .verdict { font-weight:800; padding:8px 12px; border-radius:8px; min-height:3.4em; display:flex; align-items:center; margin:8px 0 0; transition:background .25s, color .25s; }
+  svg { width:100%; height:180px; }
+  .why { grid-column:1 / -1; font-size:.8rem; color:#444; background:var(--soft); border-radius:6px; padding:6px 8px; margin:2px 0 0; line-height:1.35; }
+  .why b { color:var(--maroon); }
+  .guide { background:#fff8dc; border-left:4px solid #ffcc00; border-radius:6px; padding:10px 12px; font-size:.88rem; margin-top:12px; }
+  .guide h2 { font-size:.95rem; margin:0 0 6px; color:#7a5c00; } .guide ol { margin:4px 0 6px; padding-left:20px; } .guide li { margin:3px 0; }
+  .note { font-size:.82rem; color:var(--muted); margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Customer Lifetime Value (CLV) Calculator</h1>
+  <p class="sub">How much is one customer worth over the whole relationship, and how much can you afford to spend to win them? Change the inputs and watch how loyalty changes everything.</p>
+  <div class="grid">
+    <div>
+      <p class="label">Your customer</p>
+      <div class="in"><label for="aov">Average order<small>dollars per purchase</small></label><input type="number" id="aov" value="60" min="0"><p class="why"><b>What it is:</b> what a customer spends in one purchase. <b>Find it:</b> total sales ÷ number of orders (Google Analytics shows this under e-commerce purchases).</p></div>
+      <div class="in"><label for="freq">Purchases per year</label><input type="number" id="freq" value="4" min="0" step="0.5"><p class="why"><b>What it is:</b> how often the same customer comes back to buy in a year. A coffee shop might see 50; a furniture store might see 1.</p></div>
+      <div class="in"><label for="margin">Gross margin<small>% of each sale that's profit</small></label><input type="number" id="margin" value="40" min="0" max="100"><p class="why"><b>What it is:</b> the share of each sale left after paying for the product itself. A $60 sale at 40% margin leaves $24 of profit.</p></div>
+      <div class="in"><label for="cac">Cost to win a customer (CAC)<small>ad spend ÷ new customers</small></label><input type="number" id="cac" value="80" min="0"><p class="why"><b>What it is:</b> what you spend in ads and marketing to win one new customer. <b>Find it:</b> marketing spend for a period ÷ new customers gained in that period.</p></div>
+      <div class="in"><label for="disc">Discount rate<small>% per year (value of money over time)</small></label><input type="number" id="disc" value="10" min="0" max="50"><p class="why"><b>What it is:</b> a dollar next year is worth a little less than a dollar today. This trims the value of future purchases. 8–12% is a common classroom assumption.</p></div>
+      <div class="slider"><p class="label">Customers who stay each year: <span id="retOut"></span></p>
+        <input type="range" id="ret" min="10" max="95" value="60" aria-label="Retention rate percent">
+        <p class="why"><b>What it is:</b> the share of this year's customers who buy again next year (retention). It's the most powerful lever here: watch how fast lifetime value climbs as you slide right.</p></div>
+    </div>
+    <div>
+      <p class="label">Lifetime value of one customer</p>
+      <p class="big" id="clv" aria-live="polite">—</p>
+      <div class="kpis">
+        <div class="kpi"><b id="yr">—</b><span>Profit per year</span></div>
+        <div class="kpi"><b id="life">—</b><span>Average years as a customer</span></div>
+        <div class="kpi"><b id="ratio">—</b><span>CLV : CAC ratio</span></div>
+        <div class="kpi"><b id="max">—</b><span>Most you should spend to win one (3 : 1 rule)</span></div>
+      </div>
+      <p class="label">CLV at different loyalty levels</p>
+      <svg id="chart" viewBox="0 0 400 180" role="img" aria-label="Line chart of lifetime value by retention rate"></svg>
+      <p class="verdict" id="verdict" aria-live="polite"></p>
+      <div class="guide"><h2>💡 How to read this</h2>
+        <ol><li><b>Lifetime value (CLV)</b> is the total profit one customer brings in over the whole relationship.</li>
+        <li>Compare it with <b>what it costs to win them (CAC)</b>. If CLV is lower, every new customer loses money.</li>
+        <li><b>The 3 : 1 rule of thumb:</b> many businesses aim for a customer to be worth about 3 times what it cost to win them, leaving room for overhead and mistakes. It's a guideline, not a law: high-margin businesses may accept less, and businesses with big overhead may want more.</li></ol>
+        <b>Think about it:</b> what ratio would you aim for in your strategic plan company, and why? Which would raise CLV more there: better loyalty or a higher average order?</div>
+    </div>
+  </div>
+  <p class="note">Formula used: CLV = yearly profit × (1 + discount) ÷ (1 + discount − retention). A common rule of thumb is that CLV should be at least 3 times what it costs to win the customer. Real businesses vary, so treat it as a starting point.</p>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const money = n => '$' + Math.round(n).toLocaleString();
+  const clvAt = (m, r, d) => m * (1 + d) / (1 + d - r);
+  const X0 = k => 30 + (k - 10) / 85 * 360;
+  $('chart').innerHTML = `<line x1="30" y1="160" x2="390" y2="160" stroke="#bbb"/><line x1="30" y1="20" x2="30" y2="160" stroke="#bbb"/>
+    <defs><clipPath id="above"><rect id="clipRect" x="0" y="0" width="400" height="0"/></clipPath></defs>
+    <line id="tline" x1="30" x2="390" stroke="#a15c00" stroke-dasharray="4 4"/><text id="tlabel" x="34" font-size="10" fill="#a15c00">3 × CAC target</text>
+    <path id="base" fill="none" stroke="#8a1538" stroke-width="3"/>
+    <path id="green" fill="none" stroke="#2e9e44" stroke-width="3.5" clip-path="url(#above)" style="opacity:0; transition:opacity .45s ease"/>
+    <circle id="dot" r="6" stroke="#fff" stroke-width="2" style="fill:#8a1538; transition:fill .45s ease"/>
+    ${[10, 30, 50, 70, 90].map(k => `<text x="${X0(k)}" y="175" font-size="10" text-anchor="middle" fill="#666">${k}%</text>`).join('')}`;
+  function render() {
+    const m = (+$('aov').value) * (+$('freq').value) * (+$('margin').value) / 100, r = +$('ret').value / 100, d = +$('disc').value / 100, cac = +$('cac').value;
+    $('retOut').textContent = Math.round(r * 100) + '%';
+    const clv = clvAt(m, r, d);
+    $('clv').textContent = money(clv); $('yr').textContent = money(m); $('life').textContent = (1 / (1 - r)).toFixed(1);
+    const ratio = cac ? clv / cac : 0; $('ratio').textContent = cac ? ratio.toFixed(1) + ' : 1' : '—'; $('max').textContent = money(clv / 3);
+    const v = $('verdict');
+    if (ratio >= 3) { v.textContent = 'Healthy: each customer is worth well over what they cost to win.'; v.style.background = '#e3f5e6'; v.style.color = '#1e7b34'; }
+    else if (ratio >= 1) { v.textContent = 'Thin: you make money, but there\'s little room for error. Raise loyalty or lower acquisition cost.'; v.style.background = '#fff4e0'; v.style.color = 'var(--warn)'; }
+    else { v.textContent = 'Losing money: each new customer costs more than they\'re worth.'; v.style.background = '#fdecea'; v.style.color = 'var(--bad)'; }
+    // chart
+    const pts = []; for (let k = 10; k <= 95; k += 5) pts.push([k, clvAt(m, k / 100, d)]);
+    const maxY = Math.max(...pts.map(p => p[1]), cac * 3, 1), X = k => 30 + (k - 10) / 85 * 360, Y = y => 160 - y / maxY * 140;
+    const path = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
+    const ty = Y(cac * 3), hit = clv >= cac * 3;
+    $('tline').setAttribute('y1', ty); $('tline').setAttribute('y2', ty); $('tlabel').setAttribute('y', ty - 4);
+    $('clipRect').setAttribute('height', Math.max(0, ty));
+    $('base').setAttribute('d', path); $('green').setAttribute('d', path);
+    $('green').style.opacity = hit ? 1 : 0;
+    $('dot').setAttribute('cx', X(r * 100)); $('dot').setAttribute('cy', Y(clv));
+    $('dot').style.fill = hit ? '#2e9e44' : '#8a1538';
+  }
+  ['aov','freq','margin','cac','disc','ret'].forEach(id => $(id).addEventListener('input', render)); render();
+})();
+</script>
+</body>
+</html>

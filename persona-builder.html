@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence-Based Persona Builder</title>
+<style>
+  :root { --maroon:#8a1538; --ink:#222; --muted:#666; --line:#ddd; --soft:#f7f2f3; --good:#1e7b34; --bad:#b3261e; --warn:#a15c00; --navy:#1f3a68; --gold:#ffcc00; --goldink:#7a5c00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Lato","Segoe UI",Arial,sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:1000px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; color:var(--maroon); }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:.95rem; }
+  .label { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 6px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:760px){ .grid { grid-template-columns:1fr; } }
+  .f { margin-bottom:10px; }
+  .f label { display:block; font-weight:700; font-size:.88rem; margin-bottom:3px; }
+  .f .row { display:grid; grid-template-columns:1fr 150px; gap:6px; }
+  .f input, .f textarea, .f select { width:100%; padding:6px 8px; font:inherit; border:1px solid var(--line); border-radius:4px; }
+  .f textarea { min-height:52px; resize:vertical; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline:3px solid var(--maroon); outline-offset:2px; }
+  .card { border:2px solid var(--maroon); border-radius:10px; overflow:hidden; }
+  .card .head { background:var(--maroon); color:#fff; padding:14px; display:flex; gap:12px; align-items:center; }
+  .av { width:56px; height:56px; border-radius:50%; background:#fff; color:var(--maroon); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.3rem; flex:none; }
+  .av svg { width:32px; height:32px; }
+  .icons { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; }
+  .ic { aspect-ratio:1; border:2px solid var(--line); border-radius:8px; background:#fff; color:var(--maroon); cursor:pointer; display:flex; align-items:center; justify-content:center; padding:4px; font:inherit; font-weight:800; font-size:.85rem; }
+  .ic svg { width:24px; height:24px; }
+  .ic[aria-pressed="true"] { border-color:var(--maroon); background:var(--soft); box-shadow:0 0 0 3px var(--gold); }
+  .ic:hover { background:var(--soft); }
+  .head h2 { margin:0; font-size:1.2rem; } .head p { margin:2px 0 0; font-size:.88rem; opacity:.9; }
+  .body { padding:12px 14px; }
+  .trait { padding:6px 0; border-bottom:1px solid var(--line); font-size:.92rem; }
+  .trait b { display:block; font-size:.75rem; text-transform:uppercase; color:var(--muted); letter-spacing:.04em; }
+  .src { display:inline-block; font-size:.72rem; padding:1px 7px; border-radius:10px; margin-left:4px; color:#fff; background:var(--good); vertical-align:middle; }
+  .src.ai { background:var(--bad); } .src.none { background:#999; }
+  .quote { font-style:italic; margin:10px 0 0; color:var(--navy); }
+  .meter { margin:12px 0; font-size:.9rem; font-weight:700; padding:6px 10px; border-radius:6px; border:2px solid transparent; transition:background .3s, border-color .3s; }
+  .meter.gold { background:#fff8dc; border-color:var(--gold); }
+  button { font:inherit; font-size:.9rem; padding:8px 12px; border:1px solid var(--maroon); background:#fff; color:var(--maroon); border-radius:4px; cursor:pointer; margin-right:6px; }
+  button.solid { background:var(--maroon); color:#fff; }
+  .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:8px 14px; border-radius:4px; font-size:.9rem; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  @media print { .wrap > .sub, .grid > div:first-child, .actions, .meter { display:none; } .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Evidence-Based Persona Builder</h1>
+  <p class="sub">A persona is only as good as its evidence. For each trait, say where it came from. Traits that only came from an AI guess are flagged in red until you back them up with data.</p>
+  <div class="grid">
+    <div id="form"></div>
+    <div>
+      <p class="label">Your persona card</p>
+      <div class="card" id="card"></div>
+      <p class="meter" id="meter" aria-live="polite"></p>
+      <div class="actions"><button type="button" class="solid" id="copy">Copy as text</button><button type="button" id="print">Print / save as PDF</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const SOURCES = ['Choose a source…','Google Analytics: demographics','Google Analytics: location','Google Analytics: device / tech','Google Analytics: acquisition','Google Analytics: purchases','Tableau dashboard','Survey or interview','Published research (cite it)','AI guess (not verified)'];
+  const TRAITS = [
+    ['age','Age range','25–34'], ['place','Where they live','Large U.S. city'], ['device','Main device','Mobile phone'],
+    ['find','How they find us','Organic search'], ['buy','What they buy','Apparel and drinkware'],
+    ['goals','Goals','Show off a favorite brand; find a gift quickly'], ['pains','Frustrations','Shipping costs; slow mobile checkout']
+  ];
+  const st = { name:'Tech-Savvy Taylor', role:'Brand fan and gift shopper', quote:'If checkout takes more than a minute on my phone, I\'m gone.' };
+  TRAITS.forEach(([k,,ex]) => { st[k] = ex; st[k + '_src'] = 0; });
+  const ICONS = {
+    'Person': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+    'Student': '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 9v6"/>',
+    'Professional': '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M3 13h18"/>',
+    'Shopper': '<path d="M5 8h14l-1 13H6z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/>',
+    'Homeowner / family': '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+    'Tech user': '<rect x="4" y="5" width="16" height="11" rx="1"/><path d="M2 19h20"/>',
+    'Health & wellness': '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    'Foodie': '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3v3M11 3v3M14 3v3"/>',
+    'Pet owner': '<circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="10" r="2"/><path d="M12 12c-3 0-5 3-5 5.5 0 1.5 1.5 2.5 3 2l2-.5 2 .5c1.5.5 3-.5 3-2 0-2.5-2-5.5-5-5.5z"/>',
+    'Fitness': '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>',
+    'Eco-minded': '<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15"/><path d="M5 19l8-8"/>',
+    'Traveler': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/>',
+    'Outdoors / angler': '<path d="M3 12c3-4.5 8-6 12-4.5 2 .8 3.5 2.4 4 4.5-.5 2.1-2 3.7-4 4.5-4 1.5-9 0-12-4.5z"/><path d="M15 12c1.5-2 3.5-3.5 6-3.5-1 1.2-1.5 2.3-1.5 3.5s.5 2.3 1.5 3.5c-2.5 0-4.5-1.5-6-3.5"/><circle cx="7" cy="11" r=".8" fill="currentColor"/>'
+  };
+  const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+  st.icon = 'Person';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+  $('form').innerHTML = `<div class="f"><label for="name">Persona name</label><input id="name" value="${esc(st.name)}"></div>
+    <div class="f"><span class="label" id="icLabel" style="display:block;margin-bottom:4px">Card image: pick an icon, or use initials</span>
+      <div class="icons" role="group" aria-labelledby="icLabel">${Object.keys(ICONS).map(k => `<button type="button" class="ic" data-ic="${k}" title="${k}" aria-label="${k}" aria-pressed="${k === st.icon}">${svg(k)}</button>`).join('')}<button type="button" class="ic" data-ic="initials" title="Use initials" aria-label="Use initials from the persona name" aria-pressed="false">AB</button></div></div>
+    <div class="f"><label for="role">One-line description</label><input id="role" value="${esc(st.role)}"></div>`
+    + TRAITS.map(([k,l]) => `<div class="f"><label for="${k}">${l}</label><div class="row"><input id="${k}" value="${esc(st[k])}">
+      <select id="${k}_src" aria-label="Evidence source for ${l}">${SOURCES.map((s,i) => `<option value="${i}">${s}</option>`).join('')}</select></div></div>`).join('')
+    + `<div class="f"><label for="quote">A quote that sums them up</label><textarea id="quote">${esc(st.quote)}</textarea></div>`;
+  $('form').querySelector('.icons').addEventListener('click', e => { const b = e.target.closest('.ic'); if (!b) return; st.icon = b.dataset.ic;
+    document.querySelectorAll('.ic').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
+  ['name','role','quote', ...TRAITS.flatMap(([k]) => [k, k + '_src'])].forEach(id => $(id).addEventListener('input', e => { st[id] = id.endsWith('_src') ? +e.target.value : e.target.value; render(); }));
+  const badge = i => i === 0 ? '<span class="src none">no source</span>' : i === SOURCES.length - 1 ? '<span class="src ai">AI guess</span>' : `<span class="src">${esc(SOURCES[i])}</span>`;
+  function render() {
+    const ini = st.name.split(/\s+/).map(w => w[0] || '').join('').slice(0,2).toUpperCase() || '?';
+    const ib = document.querySelector('.ic[data-ic="initials"]'); if (ib) ib.textContent = ini;
+    $('card').innerHTML = `<div class="head"><div class="av" aria-hidden="true">${st.icon === 'initials' ? esc(ini) : svg(st.icon)}</div><div><h2>${esc(st.name)}</h2><p>${esc(st.role)}</p></div></div>
+      <div class="body">${TRAITS.map(([k,l]) => `<div class="trait"><b>${l}</b>${esc(st[k])} ${badge(st[k + '_src'])}</div>`).join('')}<p class="quote">“${esc(st.quote)}”</p></div>`;
+    const n = TRAITS.length, backed = TRAITS.filter(([k]) => st[k + '_src'] > 0 && st[k + '_src'] < SOURCES.length - 1).length, ai = TRAITS.filter(([k]) => st[k + '_src'] === SOURCES.length - 1).length;
+    const m = $('meter'); m.textContent = `Evidence score: ${backed} of ${n} traits backed by data` + (ai ? ` · ${ai} still an unverified AI guess` : '');
+    const all = backed === n; m.classList.toggle('gold', all);
+    if (all) m.textContent = `★ Evidence score: all ${n} traits backed by data. Nice work!`;
+    m.style.color = all ? 'var(--goldink)' : ai ? 'var(--bad)' : 'var(--warn)';
+  }
+  $('copy').addEventListener('click', () => {
+    const t = `${st.name} — ${st.role}\n` + TRAITS.map(([k,l]) => `${l}: ${st[k]} [Source: ${SOURCES[st[k + '_src']]}]`).join('\n') + `\n"${st.quote}"`;
+    navigator.clipboard.writeText(t).then(() => toast('Copied!'), () => toast('Copy failed: select and copy the card instead'));
+  });
+  $('print').addEventListener('click', () => window.print());
+  let tt; function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1600); }
+  render();
+})();
+</script>
+</body>
+</html>

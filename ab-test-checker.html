@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A/B Test Checker</title>
+<style>
+  :root { --maroon:#8a1538; --ink:#222; --muted:#666; --line:#ddd; --soft:#f7f2f3; --good:#1e7b34; --bad:#b3261e; --warn:#a15c00; --b:#1f3a68; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Lato","Segoe UI",Arial,sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:900px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; color:var(--maroon); }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:.95rem; }
+  .label { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 6px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:14px; }
+  @media (max-width:640px){ .grid { grid-template-columns:1fr; } }
+  .card { border:2px solid var(--line); border-radius:8px; padding:12px; }
+  .card.a { border-color:var(--maroon); } .card.b { border-color:var(--b); }
+  .card h2 { font-size:1rem; margin:0 0 8px; }
+  .card label { display:block; font-size:.85rem; color:var(--muted); margin:6px 0 2px; }
+  .card input { width:100%; padding:7px 8px; font:inherit; border:1px solid var(--line); border-radius:4px; }
+  input:focus-visible, button:focus-visible, select:focus-visible { outline:3px solid var(--maroon); outline-offset:2px; }
+  .rate { font-size:1.5rem; font-weight:800; margin:8px 0 0; font-variant-numeric:tabular-nums; }
+  .chart { position:relative; height:120px; border-left:1px solid var(--line); border-bottom:1px solid var(--line); margin:10px 0 20px; }
+  .ci { position:absolute; height:22px; border-radius:11px; opacity:.85; }
+  .dot { position:absolute; width:4px; height:30px; background:#000; transform:translate(-2px,-4px); }
+  .axis { position:absolute; bottom:-18px; font-size:.75rem; color:var(--muted); transform:translateX(-50%); }
+  .verdict { font-size:1.1rem; font-weight:800; padding:10px 12px; border-radius:8px; margin:0 0 10px; }
+  .verdict.yes { background:#e7f4ea; color:var(--good); } .verdict.no { background:#fff4e0; color:var(--warn); }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  select { padding:6px; font:inherit; }
+  .ta { color:var(--maroon); } .tb { color:var(--b); }
+  .ts { color:#ffcc00; font-weight:900; margin:0 1px; text-shadow:0 0 1px #7a5c00, 0 0 1px #7a5c00; }
+  .note { font-size:.82rem; color:var(--muted); margin-top:10px; }
+  .levers { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 16px; }
+  @media (max-width:640px){ .levers { grid-template-columns:1fr; } }
+  .lever { background:var(--soft); border-radius:8px; padding:10px 12px; font-size:.9rem; }
+  .lever h2 { font-size:.95rem; margin:0 0 4px; color:var(--maroon); }
+  .lever ul { margin:4px 0 0; padding-left:18px; } .lever li { margin:2px 0; }
+  .help { font-size:.78rem; color:var(--muted); margin:2px 0 0; }
+  .runbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 12px; font-size:.9rem; }
+  .runbar button { font:inherit; font-size:.92rem; font-weight:800; padding:9px 16px; border:2px solid #7a5c00; background:#ffcc00; color:#222; border-radius:6px; cursor:pointer; box-shadow:0 2px 0 #7a5c00; transition:transform .08s, box-shadow .08s; }
+  .runbar button:hover { background:#ffd633; }
+  .runbar button:active { transform:translateY(2px); box-shadow:none; }
+  .runbar { background:#fff8dc; border-radius:8px; padding:10px 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span class="ta">A</span><span class="ts" aria-hidden="true">/</span><span class="tb">B</span> Test Checker</h1>
+  <p class="sub">You ran two versions of an ad, email or landing page. Did one really win, or could the difference just be luck? Enter the results to find out.</p>
+  <div class="levers">
+    <div class="lever"><h2>🎛️ You control how many people see it</h2>
+      As the strategist, you decide:
+      <ul><li><b>How long</b> the test runs (days or weeks)</li><li><b>How much budget</b> goes behind each version</li>
+      <li><b>Where it runs</b> (email list, social, search, a landing page) and how traffic is split between A and B</li></ul>
+      More people means a clearer answer. Fewer people means more guessing.</div>
+    <div class="lever"><h2>🎯 You influence how many convert</h2>
+      You can't force a click, but you shape the odds:
+      <ul><li><b>The one thing you change</b> between A and B: headline, image, offer or button</li><li><b>Who you target</b> and how well the message fits them</li>
+      <li><b>Where they land</b> after the click</li></ul>
+      Before you start, estimate a realistic conversion rate from past campaigns, your Google Analytics data or a cited industry benchmark.</div>
+  </div>
+  <div class="grid">
+    <div class="card a"><h2>Version A (original)</h2>
+      <label for="na">People who saw it</label><input type="number" id="na" value="2400" min="0"><p class="help">Set by run time, budget and channel.</p>
+      <label for="ca">People who converted (clicked, bought, signed up)</label><input type="number" id="ca" value="96" min="0"><p class="help">Your baseline: how the current version performs.</p>
+      <p class="rate" id="ra" style="color:var(--maroon)">—</p></div>
+    <div class="card b"><h2>Version B (new)</h2>
+      <label for="nb">People who saw it</label><input type="number" id="nb" value="2400" min="0"><p class="help">Keep it close to Version A for a fair test.</p>
+      <label for="cb">People who converted</label><input type="number" id="cb" value="122" min="0"><p class="help">Changes only if your one test change works better (or worse).</p>
+      <p class="rate" id="rb" style="color:var(--b)">—</p></div>
+  </div>
+  <div class="runbar"><b>Try a strategist's move:</b>
+    <button type="button" id="longer">⏩ Run the test twice as long</button>
+    <button type="button" id="shorter">⏪ Stop it at half the time</button>
+    <span class="help">(Same conversion rates, different number of people.)</span></div>
+  <p>Confidence needed: <select id="conf" aria-label="Confidence level"><option value="0.90">90%</option><option value="0.95" selected>95% (standard)</option><option value="0.99">99%</option></select></p>
+  <p class="verdict" id="verdict" aria-live="polite"></p>
+  <p class="label">Likely range of each version's true rate</p>
+  <div class="chart" id="chart" aria-hidden="true"></div>
+  <table aria-label="Test statistics">
+    <tbody>
+      <tr><td>Lift (B compared with A)</td><td class="n" id="lift"></td></tr>
+      <tr><td>Chance the difference is just luck (p-value)</td><td class="n" id="p"></td></tr>
+      <tr><td>People needed per version to detect this lift reliably</td><td class="n" id="need"></td></tr>
+    </tbody>
+  </table>
+  <p class="note">How to read it: when the two bars overlap a lot, you can't be sure there's a real winner yet. Keep the test running until each version reaches the "people needed" number. Stopping early because one version is ahead is one of the most common testing mistakes.</p>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + .3275911 * x); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return s * y; };
+  const cdf = z => .5 * (1 + erf(z / Math.SQRT2));
+  const zFor = p => { let lo = -6, hi = 6; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (cdf(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+  function render() {
+    const na = +$('na').value, ca = +$('ca').value, nb = +$('nb').value, cb = +$('cb').value, conf = +$('conf').value;
+    if (!(na > 0 && nb > 0) || ca > na || cb > nb || ca < 0 || cb < 0) { $('verdict').className = 'verdict no'; $('verdict').textContent = 'Check your numbers: conversions can\'t be more than the people who saw it.'; return; }
+    const pa = ca / na, pb = cb / nb, pp = (ca + cb) / (na + nb);
+    const se = Math.sqrt(pp * (1 - pp) * (1 / na + 1 / nb)), z = se ? (pb - pa) / se : 0, p = 2 * (1 - cdf(Math.abs(z)));
+    const zc = zFor(1 - (1 - conf) / 2), zb = zFor(.8);
+    $('ra').textContent = (pa * 100).toFixed(2) + '%'; $('rb').textContent = (pb * 100).toFixed(2) + '%';
+    const lift = pa ? (pb - pa) / pa : 0;
+    $('lift').textContent = (lift >= 0 ? '+' : '') + (lift * 100).toFixed(1) + '%';
+    $('p').textContent = p < .001 ? '< 0.001' : p.toFixed(3);
+    const d = Math.abs(pb - pa);
+    const need = d ? Math.ceil(Math.pow(zc * Math.sqrt(2 * pp * (1 - pp)) + zb * Math.sqrt(pa * (1 - pa) + pb * (1 - pb)), 2) / (d * d)) : Infinity;
+    $('need').textContent = isFinite(need) ? need.toLocaleString() : '—';
+    const sig = p < 1 - conf, win = pb > pa ? 'B' : 'A';
+    const v = $('verdict');
+    if (sig) { v.className = 'verdict yes'; v.textContent = `Real winner: Version ${win}, at ${Math.round(conf * 100)}% confidence.`; }
+    else { v.className = 'verdict no'; v.textContent = `Not proven yet. Version ${win} is ahead, but this could still be luck.` + (isFinite(need) && need > Math.min(na, nb) ? ` Aim for about ${need.toLocaleString()} people per version.` : ''); }
+    // chart
+    const ci = (ph, n) => { const m = zc * Math.sqrt(ph * (1 - ph) / n); return [Math.max(0, ph - m), ph + m]; };
+    const A = ci(pa, na), B = ci(pb, nb), lo = Math.min(A[0], B[0]) * .8, hi = Math.max(A[1], B[1]) * 1.1, x = v2 => ((v2 - lo) / (hi - lo) * 100) + '%';
+    const ticks = [0, .25, .5, .75, 1].map(t => lo + (hi - lo) * t);
+    $('chart').innerHTML = `<div class="ci" style="top:20px;left:${x(A[0])};width:calc(${x(A[1])} - ${x(A[0])});background:var(--maroon)"></div><div class="dot" style="top:20px;left:${x(pa)}"></div>
+      <div class="ci" style="top:70px;left:${x(B[0])};width:calc(${x(B[1])} - ${x(B[0])});background:var(--b)"></div><div class="dot" style="top:70px;left:${x(pb)}"></div>`
+      + ticks.map(t => `<span class="axis" style="left:${x(t)}">${(t * 100).toFixed(1)}%</span>`).join('');
+  }
+  const scale = f => { ['na','ca','nb','cb'].forEach(id => $(id).value = Math.max(0, Math.round(+$(id).value * f))); render(); };
+  $('longer').addEventListener('click', () => scale(2));
+  $('shorter').addEventListener('click', () => scale(.5));
+  ['na','ca','nb','cb','conf'].forEach(id => $(id).addEventListener('input', render)); render();
+})();
+</script>
+</body>
+</html>

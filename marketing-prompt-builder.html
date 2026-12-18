@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing Prompt Builder</title>
+<style>
+  :root { --maroon:#8a1538; --ink:#222; --muted:#666; --line:#ddd; --soft:#f7f2f3; --good:#1e7b34; --navy:#1f3a68; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Lato","Segoe UI",Arial,sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:1000px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; color:var(--maroon); }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:.95rem; }
+  .label { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 6px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:760px){ .grid { grid-template-columns:1fr; } }
+  .step { border-left:4px solid var(--maroon); padding:4px 0 4px 10px; margin-bottom:12px; }
+  .step h2 { font-size:.95rem; margin:0 0 4px; color:var(--maroon); }
+  .step p { margin:0 0 6px; font-size:.82rem; color:var(--muted); }
+  .step input:not([type=checkbox]), .step textarea, .step select { width:100%; padding:6px 8px; font:inherit; border:1px solid var(--line); border-radius:4px; margin-bottom:6px; }
+  .step textarea { min-height:54px; resize:vertical; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline:3px solid var(--maroon); outline-offset:2px; }
+  .out { white-space:pre-wrap; background:var(--soft); border-radius:8px; padding:12px; font-size:.92rem; min-height:220px; }
+  button { font:inherit; font-size:.9rem; padding:8px 12px; border:1px solid var(--maroon); background:#fff; color:var(--maroon); border-radius:4px; cursor:pointer; margin:8px 6px 0 0; }
+  button.solid { background:var(--maroon); color:#fff; }
+  .step.after { border-left-color:var(--navy); } .step.after h2 { color:var(--navy); }
+  .after-label { color:var(--navy) !important; margin:18px 0 10px !important; display:table; padding-bottom:3px; border-bottom:3px solid #ffcc00; }
+  ul.check, .iter { padding-left:20px; font-size:.9rem; margin:4px 0; } ul.check li, .iter li { margin:4px 0; }
+  ul.check li::marker, .iter li::marker { color:var(--navy); }
+  .cl { display:block; font-weight:700; font-size:.82rem; color:var(--maroon); margin:6px 0 6px; }
+  .tip { background:#fff8dc; border-left:4px solid #ffcc00; padding:8px 10px; font-size:.86rem; margin:4px 0 8px; border-radius:0 4px 4px 0; }
+  .att { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:.88rem; margin-top:4px; }
+  .att label { display:flex; gap:6px; align-items:center; } .att input { accent-color:var(--maroon); width:16px; height:16px; margin:0; }
+  .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:8px 14px; border-radius:4px; font-size:.9rem; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Marketing Prompt Builder</h1>
+  <p class="sub">Build a strong AI prompt in five steps: <b>T</b>ask, <b>C</b>ontext, <b>R</b>eferences, <b>E</b>valuate, <b>I</b>terate (the same framework taught in Google AI Essentials). Fill in the boxes, copy your prompt, then use the checklist to judge what the AI gives back.</p>
+  <div class="grid">
+    <div>
+      <div class="step"><h2>1. Task: what do you need?</h2><p>Start from a common marketing task, then make it specific.</p>
+        <select id="preset" aria-label="Task preset"></select>
+        <textarea id="task" aria-label="Task"></textarea>
+        <input id="role" aria-label="Role for the AI" placeholder="Act as… (e.g., a senior digital marketing strategist)"></div>
+      <div class="step"><h2>2. Context: what should the AI know?</h2><p>Company, audience, goal, and constraints. The more specific, the better.</p>
+        <input id="company" placeholder="Company or brand" aria-label="Company or brand">
+        <input id="audience" placeholder="Target audience" aria-label="Target audience">
+        <input id="goal" placeholder="Business goal (e.g., 15% more online sales in Q2)" aria-label="Business goal">
+        <label class="cl" for="constraints">Constraints: the limits and rules the answer must follow</label>
+        <textarea id="constraints" placeholder="e.g., Budget is $5,000 a month; no TikTok; stay on brand (friendly, never pushy); avoid health claims; only use data I provide"></textarea>
+        <input id="format" placeholder="Format (e.g., a table with 5 rows; under 150 words)" aria-label="Output format"></div>
+      <div class="step"><h2>3. References: what should it build on?</h2><p>Paste or attach your own data or examples. Never share private customer data, in text or in files.</p>
+        <textarea id="refs" placeholder="e.g., Our Lab 1 findings: 62% of buyers are on mobile; top channel is organic search…" aria-label="References"></textarea>
+        <div class="tip"><b>References don't have to be typed.</b> Most AI tools let you attach files right in the chat: a screenshot of a Google Analytics report, a chart from your dashboard, a PDF, a slide, or a spreadsheet. Attach them along with your prompt, and check below what you're including so the AI knows to use them.</div>
+        <div class="att" role="group" aria-label="Files I'm attaching">
+          <label><input type="checkbox" value="a screenshot or image"> Screenshot or image</label>
+          <label><input type="checkbox" value="a chart or dashboard"> Chart or dashboard</label>
+          <label><input type="checkbox" value="a PDF or document"> PDF or document</label>
+          <label><input type="checkbox" value="a spreadsheet or CSV file"> Spreadsheet or CSV</label>
+        </div></div>
+    </div>
+    <div>
+      <p class="label">Your prompt</p>
+      <div class="out" id="out" aria-live="polite"></div>
+      <button type="button" class="solid" id="copy">Copy prompt</button>
+      <p class="label after-label">After you get the AI's answer</p>
+      <div class="step after"><h2>4. Evaluate: check the answer</h2>
+        <ul class="check" id="check"></ul></div>
+      <div class="step after"><h2>5. Iterate: follow-up prompts to try</h2><ul class="iter" id="iter"></ul></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const P = {
+    'Draft a customer persona': ['Draft one customer persona for this brand, including goals, frustrations, preferred channels, and what would make them buy.', ['Every trait can be backed by my data or a cited source','Nothing sounds like a stereotype','It fits my target audience, not a general one'], ['Which of these traits are assumptions? Mark them.','Rewrite the persona using only the data I gave you.']],
+    'Write a value proposition': ['Write three value proposition options, each one sentence, that explain why the target audience should choose this brand over competitors.', ['Each option is specific, not generic','Claims are true and provable','It speaks to the audience\'s real problem'], ['Make option 2 shorter and more concrete.','Which option fits a mobile ad best, and why?']],
+    'Suggest KPIs': ['Recommend 5 KPIs to measure this campaign, with a definition, how to track it, and a realistic target for each.', ['Each KPI ties directly to the business goal','Targets are checked against real benchmarks or my data','I know exactly where each number would come from'], ['Which of these targets did you estimate? Show your reasoning.','Cut this to the 3 KPIs that matter most and explain why.']],
+    'Build a budget table': ['Create a monthly digital marketing budget table that splits the budget across channels, with expected reach, cost per result, and a short rationale for each channel.', ['Every cost figure is checked against a real source','The total matches my actual budget','The split matches my audience and goal'], ['Show a best-case, expected, and worst-case version.','What assumptions are you making about cost per click?']],
+    'Write ad copy variants': ['Write 4 short ad copy variants for an A/B test, each with a headline and one line of body copy, testing different emotional angles.', ['Each variant tests one clear difference','Copy is on-brand and truthful','Nothing would mislead a customer'], ['Make the variants more different from each other.','Rewrite them for a 30-character headline limit.']],
+    'Summarize research': ['Summarize the key findings from the research I provide, then list 3 implications for our marketing strategy.', ['Every point appears in the source I gave','No statistics were invented','Implications follow logically from the findings'], ['Quote the exact sentence each finding came from.','What important questions does this research not answer?']]
+  };
+  $('preset').innerHTML = Object.keys(P).map(k => `<option>${k}</option>`).join('');
+  const setPreset = () => { const p = P[$('preset').value]; $('task').value = p[0]; render(); };
+  function render() {
+    const p = P[$('preset').value], v = id => $(id).value.trim();
+    const lines = [];
+    if (v('role')) lines.push(`${v('role')}.`);
+    lines.push(`Task: ${v('task')}`);
+    const ctx = [v('company') && `Company/brand: ${v('company')}`, v('audience') && `Target audience: ${v('audience')}`, v('goal') && `Goal: ${v('goal')}`].filter(Boolean);
+    if (ctx.length) lines.push('\nContext:\n- ' + ctx.join('\n- '));
+    if (v('constraints')) lines.push(`\nConstraints (follow all of these):\n- ${v('constraints').split(/\s*(?:\n|;)\s*/).filter(Boolean).join('\n- ')}`);
+    if (v('refs')) lines.push(`\nUse this information as your reference:\n${v('refs')}`);
+    const att = [...document.querySelectorAll('.att input:checked')].map(x => x.value);
+    if (att.length) lines.push(`\nI've attached ${att.length > 1 ? att.slice(0,-1).join(', ') + ' and ' + att.slice(-1) : att[0]}. Use ${att.length > 1 ? 'them' : 'it'} as references. If anything in ${att.length > 1 ? 'them' : 'it'} is unclear or hard to read, tell me instead of guessing.`);
+    if (v('format')) lines.push(`\nFormat: ${v('format')}`);
+    lines.push('\nIf you are unsure of a fact or number, say so instead of guessing. List any assumptions you made at the end.');
+    $('out').textContent = lines.join('\n');
+    $('check').innerHTML = [...p[1], ...(v('constraints') ? ['It follows every one of my constraints'] : []), ...(att.length ? ['Numbers it pulled from my attachments match the originals'] : []), 'I changed or added something myself before using it'].map(c => `<li>${c}</li>`).join('');
+    $('iter').innerHTML = p[2].map(t => `<li>“${t}”</li>`).join('');
+  }
+  $('preset').addEventListener('change', setPreset);
+  ['task','role','company','audience','goal','constraints','format','refs'].forEach(id => $(id).addEventListener('input', render));
+  document.querySelectorAll('.att input').forEach(x => x.addEventListener('change', render));
+  $('copy').addEventListener('click', () => navigator.clipboard.writeText($('out').textContent).then(() => toast('Prompt copied!'), () => toast('Copy failed: select the text instead')));
+  let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1600); }
+  setPreset();
+})();
+</script>
+</body>
+</html>

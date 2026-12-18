@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel Leak Calculator</title>
+<style>
+  :root { --maroon:#8a1538; --ink:#222; --muted:#666; --line:#ddd; --soft:#f7f2f3; --good:#1e7b34; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Lato","Segoe UI",Arial,sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:900px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; color:var(--maroon); }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:.95rem; }
+  .label { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 6px; }
+  .top { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .top input { width:140px; padding:7px 8px; font:inherit; border:1px solid var(--line); border-radius:4px; }
+  input:focus-visible, button:focus-visible { outline:3px solid var(--maroon); outline-offset:2px; }
+  .stage { display:grid; grid-template-columns:170px 1fr; gap:12px; align-items:center; margin:6px 0; }
+  .barbox { position:relative; height:38px; }
+  .bar { height:100%; background:var(--maroon); border-radius:4px; color:#fff; display:flex; align-items:center; padding:0 10px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; min-width:70px; transition:width .2s; }
+  .bar.leak { background:var(--bad); }
+  .rate { display:grid; grid-template-columns:170px 1fr 60px; gap:12px; align-items:center; font-size:.85rem; color:var(--muted); margin:0 0 4px; }
+  .rate input { width:100%; accent-color:var(--maroon); }
+  .rate output { text-align:right; color:var(--ink); font-weight:700; }
+  .kpis { display:flex; gap:10px; flex-wrap:wrap; margin:16px 0; }
+  .kpi { flex:1 1 160px; background:var(--soft); border-radius:8px; padding:10px 12px; }
+  .kpi b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; }
+  .kpi span { font-size:.8rem; color:var(--muted); }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.top1 td { background:#fdecea; font-weight:700; }
+  .insight { border-left:4px solid var(--maroon); background:var(--soft); padding:8px 12px; margin:12px 0 0; font-size:.92rem; }
+  .note { font-size:.82rem; color:var(--muted); margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Funnel Leak Calculator</h1>
+  <p class="sub">Every online store loses people at each step. Set your traffic and the percent who move to each next step, then see which leak costs the most money to leave unfixed.</p>
+  <div class="top">
+    <div><p class="label">Monthly visitors</p><input type="number" id="visitors" value="50000" min="0" step="1000" aria-label="Monthly visitors"></div>
+    <div><p class="label">Average order ($)</p><input type="number" id="aov" value="60" min="0" step="1" aria-label="Average order value in dollars"></div>
+  </div>
+  <p class="label">Your funnel</p>
+  <div id="funnel"></div>
+  <div class="kpis">
+    <div class="kpi"><b id="kOrders">—</b><span>Orders per month</span></div>
+    <div class="kpi"><b id="kRev">—</b><span>Revenue per month</span></div>
+    <div class="kpi"><b id="kConv">—</b><span>Overall conversion rate</span></div>
+  </div>
+  <p class="label">If you improved one step by 5 percentage points…</p>
+  <table aria-label="Revenue gained by fixing each step">
+    <thead><tr><th>Step to fix</th><th class="n">Extra orders</th><th class="n">Extra revenue / month</th></tr></thead>
+    <tbody id="fix"></tbody>
+  </table>
+  <div class="insight" id="insight" aria-live="polite"></div>
+  <p class="note">Tip: the Google Analytics demo store's funnel and e-commerce reports give real step rates you can test here. Small gains early in the funnel often matter more than you'd expect, because every later step multiplies them.</p>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const S = [ { n:'Visit the site' }, { n:'View a product', r:45 }, { n:'Add to cart', r:12 }, { n:'Start checkout', r:55 }, { n:'Purchase', r:60 } ];
+  const money = n => '$' + Math.round(n).toLocaleString();
+  function counts(rates) { const v = +$('visitors').value || 0; const out = [v]; for (let i = 1; i < S.length; i++) out.push(out[i-1] * rates[i] / 100); return out; }
+  function build() {
+    $('funnel').innerHTML = S.map((s,i) => (i ? `<div class="rate"><span>↓ % who continue</span><input type="range" id="r${i}" min="1" max="100" value="${s.r}" aria-label="Percent who go from ${S[i-1].n} to ${s.n}"><output id="o${i}"></output></div>` : '')
+      + `<div class="stage"><strong>${s.n}</strong><div class="barbox"><div class="bar" id="b${i}"></div></div></div>`).join('');
+    S.forEach((s,i) => { if (i) $('r'+i).addEventListener('input', e => { s.r = +e.target.value; render(); }); });
+  }
+  function render() {
+    const rates = S.map(s => s.r || 100), c = counts(rates), aov = +$('aov').value || 0;
+    const orders = c[c.length-1];
+    const gains = S.map((s,i) => { if (!i) return null; const t = rates.slice(); t[i] = Math.min(100, t[i] + 5); const o2 = counts(t); return { i, n: S[i-1].n + ' → ' + s.n, o: o2[o2.length-1] - orders }; }).filter(Boolean).sort((a,b) => b.o - a.o);
+    S.forEach((s,i) => { $('b'+i).style.width = Math.max(8, c[i] / (c[0] || 1) * 100) + '%'; $('b'+i).textContent = Math.round(c[i]).toLocaleString(); $('b'+i).classList.toggle('leak', i === gains[0].i); if (i) $('o'+i).textContent = s.r + '%'; });
+    $('kOrders').textContent = Math.round(orders).toLocaleString();
+    $('kRev').textContent = money(orders * aov);
+    $('kConv').textContent = c[0] ? (orders / c[0] * 100).toFixed(2) + '%' : '—';
+    $('fix').innerHTML = gains.map((g,k) => `<tr class="${k ? '' : 'top1'}"><td>${g.n}</td><td class="n">+${Math.round(g.o).toLocaleString()}</td><td class="n">+${money(g.o * aov)}</td></tr>`).join('');
+    const g = gains[0];
+    $('insight').textContent = `Biggest leak: ${g.n}. Raising it by 5 points adds about ${money(g.o * aov)} a month. What marketing or website change could make that happen?`;
+  }
+  build(); ['visitors','aov'].forEach(id => $(id).addEventListener('input', render)); render();
+})();
+</script>
+</body>
+</html>

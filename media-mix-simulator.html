@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Mix Simulator</title>
+<style>
+  :root { --accent:#8a1538; --accent-ink:#8a1538; --on-accent:#fff; --maroon:#8a1538; --ink:#222; --muted:#666; --line:#ddd; --soft:#f7f2f3; --good:#1e7b34; --bad:#b3261e; --warn:#a15c00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Lato","Segoe UI",Arial,sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:1000px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; color:var(--maroon); }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:.95rem; }
+  .label { font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 6px; }
+  .markets { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .mk { flex:1 1 200px; border:2px solid var(--line); border-radius:8px; padding:10px 12px; background:#fff; text-align:left; cursor:pointer; font:inherit; }
+  .mk strong { display:block; }
+  .mk span { font-size:.85rem; color:var(--muted); }
+    .top { display:flex; gap:14px; flex-wrap:wrap; align-items:end; margin-bottom:12px; }
+  .top input[type=number] { width:130px; padding:7px 8px; font:inherit; border:2px solid var(--accent); border-radius:4px; }
+  button.b { font:inherit; font-size:.9rem; padding:8px 12px; border:2px solid var(--accent); background:#fff; color:var(--accent-ink); border-radius:4px; cursor:pointer; }
+  button.b.solid { background:var(--accent); color:var(--on-accent); }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--accent-ink); outline-offset:2px; }
+  .grid { display:grid; grid-template-columns:1.2fr 1fr; gap:20px; }
+  @media (max-width:760px){ .grid { grid-template-columns:1fr; } }
+  .ch { display:grid; grid-template-columns:120px 1fr 70px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .ch label { font-weight:700; font-size:.92rem; }
+  .ch input[type=range] { width:100%; -webkit-appearance:none; appearance:none; height:6px; border-radius:3px; background:linear-gradient(var(--accent),var(--accent)) 0 / var(--p,0%) 100% no-repeat, #ddd; cursor:pointer; }
+  .ch input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); border:2px solid var(--accent-ink); }
+  .ch input[type=range]::-moz-range-thumb { width:16px; height:16px; border-radius:50%; background:var(--accent); border:2px solid var(--accent-ink); }
+  .ch output { text-align:right; font-variant-numeric:tabular-nums; }
+  .alloc { font-size:.9rem; margin:8px 0 0; }
+  .alloc.over { color:var(--bad); font-weight:700; }
+  .kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
+  .kpi { background:var(--soft); border-radius:8px; padding:10px 12px; border-top:4px solid var(--accent); }
+  .kpi b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; }
+  .kpi span { font-size:.8rem; color:var(--muted); }
+  .meter { height:6px; background:#e4e4e4; border-radius:3px; margin-top:6px; overflow:hidden; }
+  .meter div { height:100%; background:var(--accent); width:0; transition:width .2s; }
+  td.pct { color:var(--muted); }
+  table { border-collapse:collapse; width:100%; font-size:.86rem; }
+  th, td { text-align:right; padding:5px 6px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  th:first-child, td:first-child { text-align:left; }
+  .bar { height:10px; background:var(--accent); border-radius:5px; display:inline-block; vertical-align:middle; }
+  .note { font-size:.82rem; color:var(--muted); margin-top:10px; }
+  .insight { border-left:4px solid var(--accent); background:var(--soft); padding:8px 12px; margin:12px 0 0; font-size:.92rem; }
+  body.college { --accent:#1f3a68; --accent-ink:#1f3a68; --on-accent:#fff; --soft:#eef2f8; }
+  body.rural { --accent:#ffcc00; --accent-ink:#7a5c00; --on-accent:#222; --soft:#fff8dc; }
+  .mk[data-k="city"] strong { color:#8a1538; } .mk[data-k="college"] strong { color:#1f3a68; } .mk[data-k="rural"] strong { color:#7a5c00; }
+  .mk[data-k="city"] { border-left:8px solid #8a1538; } .mk[data-k="college"] { border-left:8px solid #1f3a68; } .mk[data-k="rural"] { border-left:8px solid #ffcc00; }
+  .mk[aria-pressed="true"] { border-color:var(--accent); background:var(--soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Media Mix Simulator</h1>
+  <p class="sub">Pick a market, set a budget, and slide money across channels. Watch how reach, conversions and ROI change. Each market behaves differently, and every channel stops paying off if you pour too much into it.</p>
+
+  <p class="label">1. Choose a market</p>
+  <div class="markets" id="markets"></div>
+
+  <div class="top">
+    <div><p class="label">2. Monthly budget ($)</p><input type="number" id="budget" min="1000" step="500" value="20000" aria-label="Monthly budget in dollars"></div>
+    <button type="button" class="b" id="even">Split evenly</button>
+    <button type="button" class="b" id="clear">Clear all</button>
+    <button type="button" class="b solid" id="hint">Give me a hint</button>
+  </div>
+
+  <div class="grid">
+    <div>
+      <p class="label">3. Allocate your budget (% of total)</p>
+      <div id="channels"></div>
+      <p class="alloc" id="alloc" aria-live="polite"></p>
+    </div>
+    <div>
+      <p class="label">Results (estimated, one month)</p>
+      <div class="kpis">
+        <div class="kpi"><b id="kReach">—</b><span id="kReachSub">People reached</span><div class="meter" aria-hidden="true"><div id="kReachBar"></div></div></div>
+        <div class="kpi"><b id="kConv">—</b><span>Conversions (sales or sign-ups)</span></div>
+        <div class="kpi"><b id="kCpa">—</b><span>Cost per conversion</span></div>
+        <div class="kpi"><b id="kRoi">—</b><span>Return on ad spend (ROI)</span></div>
+      </div>
+      <table aria-label="Results by channel">
+        <thead><tr><th>Channel</th><th>Spend</th><th>Reach</th><th>% of pop.</th><th>Conv.</th><th>CPA</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="insight" id="insight" aria-live="polite"></div>
+    </div>
+  </div>
+  <p class="note">This is a teaching simulation. Costs, audience fit and conversion rates are realistic estimates, not real market data. Use it to understand the trade-offs, then check real benchmarks for your own plan.</p>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const CH = ['Radio','Billboards','Social media','Search ads','Streaming TV','Local TV','Direct mail'];
+  // per market: population, avg order value, and per channel [CPM $, max share of people reachable, conversion rate of reached people]
+  const MARKETS = {
+    city:  { name:'Big City', budget:20000, blurb:'2 million people, crowded media, high costs', pop:2000000, aov:85,
+      c:{ 'Radio':[14,.45,.0025], 'Billboards':[9,.55,.0012], 'Social media':[11,.60,.0045], 'Search ads':[38,.06,.0300], 'Streaming TV':[30,.40,.0030], 'Local TV':[28,.50,.0022], 'Direct mail':[650,.20,.0060] } },
+    college: { name:'College Town', budget:4000, blurb:'80,000 people, young and always online', pop:80000, aov:45,
+      c:{ 'Radio':[7,.25,.0015], 'Billboards':[5,.40,.0010], 'Social media':[6,.85,.0060], 'Search ads':[22,.10,.0250], 'Streaming TV':[20,.55,.0035], 'Local TV':[12,.20,.0010], 'Direct mail':[500,.15,.0030] } },
+    rural: { name:'Rural County', budget:1500, blurb:'25,000 people, long drives, loyal locals', pop:25000, aov:70,
+      c:{ 'Radio':[5,.65,.0040], 'Billboards':[3,.70,.0035], 'Social media':[7,.45,.0030], 'Search ads':[18,.08,.0220], 'Streaming TV':[18,.25,.0020], 'Local TV':[9,.60,.0035], 'Direct mail':[420,.55,.0080] } }
+  };
+  let market = 'city';
+  const share = Object.fromEntries(CH.map(c => [c, Math.round(100/CH.length)]));
+
+  $('markets').innerHTML = Object.entries(MARKETS).map(([k,m]) =>
+    `<button type="button" class="mk" data-k="${k}" aria-pressed="${k===market}"><strong>${m.name}</strong><span>${m.blurb}</span></button>`).join('');
+  $('markets').addEventListener('click', e => { const b = e.target.closest('.mk'); if (!b) return; market = b.dataset.k; document.body.className = market; $('budget').value = MARKETS[market].budget;
+    document.querySelectorAll('.mk').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === market)); render(); });
+
+  $('channels').innerHTML = CH.map((c,i) => `<div class="ch"><label for="s${i}">${c}</label>
+    <input type="range" id="s${i}" min="0" max="100" step="1" value="${share[c]}"><output id="o${i}"></output></div>`).join('');
+  CH.forEach((c,i) => $('s'+i).addEventListener('input', e => { share[c] = +e.target.value; render(); }));
+
+  const fmt = n => Math.round(n).toLocaleString();
+  const money = n => '$' + (n >= 100 ? Math.round(n).toLocaleString() : n.toFixed(2));
+
+  function calc(sh) {
+    const m = MARKETS[market], B = Math.max(0, +$('budget').value || 0);
+    let reach = 0, conv = 0, spend = 0; const rows = [];
+    CH.forEach(c => {
+      const [cpm, cap, cr0] = m.c[c], s = B * sh[c] / 100;
+      const cr = c === 'Direct mail' ? cr0 * 3 : cr0 * 0.3;
+      const imps = s / cpm * 1000, ceiling = m.pop * cap;
+      // diminishing returns: reach saturates around ~3 views per person
+      const r = ceiling * (1 - Math.exp(-imps / (ceiling * 3 || 1)));
+      const cv = r * cr;
+      reach += r; conv += cv; spend += s;
+      rows.push({ c, s, r, cv });
+    });
+    // overlap: a person seen by several channels counts once (channels treated as independent)
+    const missed = rows.reduce((a, x) => a * (1 - Math.min(.99, x.r / m.pop)), 1);
+    const uniq = m.pop * Math.min(.99, 1 - missed);
+    return { rows, reach: uniq, conv, spend, rev: conv * m.aov };
+  }
+
+  function render() {
+    const total = CH.reduce((a,c) => a + share[c], 0);
+    CH.forEach((c,i) => { $('s'+i).value = share[c]; $('s'+i).style.setProperty('--p', share[c] + '%'); $('o'+i).textContent = share[c] + '%'; });
+    const al = $('alloc'); al.textContent = total === 100 ? 'Budget fully allocated (100%).' : total < 100 ? `${100-total}% of your budget is unspent.` : `Over budget: ${total}% allocated. Bring it back to 100%.`;
+    al.className = 'alloc' + (total > 100 ? ' over' : '');
+    const scaled = total > 100 ? Object.fromEntries(CH.map(c => [c, share[c] * 100 / total])) : share;
+    const R = calc(scaled), maxC = Math.max(...R.rows.map(x => x.cv), 1);
+    const pop = MARKETS[market].pop, pct = n => (n / pop * 100 < 1 && n > 0 ? '<1' : (n / pop * 100).toFixed(0)) + '%';
+    $('kReach').textContent = fmt(R.reach) + ' · ' + pct(R.reach);
+    $('kReachSub').textContent = `People reached · share of ${MARKETS[market].name}'s ${fmt(pop)} residents`;
+    $('kReachBar').style.width = Math.min(100, R.reach / pop * 100) + '%';
+    $('kConv').textContent = fmt(R.conv);
+    $('kCpa').textContent = R.conv >= 1 ? money(R.spend / R.conv) : '—';
+    const roi = R.spend ? (R.rev - R.spend) / R.spend : 0;
+    $('kRoi').textContent = R.spend ? (roi * 100).toFixed(0) + '%' : '—';
+    $('kRoi').style.color = roi >= 0 ? 'var(--good)' : 'var(--bad)';
+    $('rows').innerHTML = R.rows.map(x => `<tr><td>${x.c}</td><td>${money(x.s)}</td><td>${fmt(x.r)}</td><td class="pct">${pct(x.r)}</td><td>${x.cv.toFixed(1)}</td><td>${x.cv >= .5 ? money(x.s / x.cv) : '—'}</td>
+      <td style="width:70px"><span class="bar" style="width:${Math.round(x.cv / maxC * 60)}px"></span></td></tr>`).join('');
+    const live = R.rows.filter(x => x.s > 0 && x.cv > 0);
+    if (!live.length) { $('insight').textContent = 'Move some sliders to see results.'; return; }
+    const best = live.reduce((a,b) => a.s / a.cv < b.s / b.cv ? a : b), worst = live.reduce((a,b) => a.s / a.cv > b.s / b.cv ? a : b);
+    const big = R.rows.find(x => scaled[x.c] >= 45);
+    $('insight').textContent = big ? `${big.c} holds ${Math.round(scaled[big.c])}% of your budget. Notice how its cost per conversion climbs: the same people are seeing the ad again and again.`
+      : `In ${MARKETS[market].name}, ${best.c} is your cheapest conversion right now and ${worst.c} is your most expensive. Try shifting 5–10% between them.`;
+  }
+
+  // hint: greedy allocation in 5% steps to maximise conversions
+  $('hint').addEventListener('click', () => {
+    const sh = Object.fromEntries(CH.map(c => [c, 0]));
+    for (let step = 0; step < 20; step++) {
+      let bestC = null, bestGain = -1;
+      CH.forEach(c => { const t = { ...sh, [c]: sh[c] + 5 }; const g = calc(t).conv - calc(sh).conv; if (g > bestGain) { bestGain = g; bestC = c; } });
+      sh[bestC] += 5;
+    }
+    const top = Object.entries(sh).sort((a,b) => b[1] - a[1]).slice(0,3).map(([c,v]) => `${c} (~${v}%)`).join(', ');
+    $('insight').textContent = `Hint for ${MARKETS[market].name}: a strong mix leans on ${top}. Can you beat it, or explain why you'd choose differently for brand awareness?`;
+  });
+  $('even').addEventListener('click', () => { CH.forEach(c => share[c] = Math.round(100 / CH.length)); share[CH[0]] += 100 - CH.reduce((a,c) => a + share[c], 0); render(); });
+  $('clear').addEventListener('click', () => { CH.forEach(c => share[c] = 0); render(); });
+  $('budget').addEventListener('input', render);
+  share[CH[0]] += 100 - CH.reduce((a,c) => a + share[c], 0);
+  document.body.className = market;
+  render();
+})();
+</script>
+</body>
+</html>
